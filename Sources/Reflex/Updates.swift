@@ -40,6 +40,18 @@ struct SignedRelease: Codable, Equatable {
         url.scheme == "https" && url.host?.isEmpty == false && url.user == nil && url.password == nil
     }
 
+    static func permitsDownloadDestination(_ destination: URL, from origin: URL) -> Bool {
+        guard safeURL(origin), safeURL(destination) else { return false }
+        if destination.host == origin.host && (destination.port ?? 443) == (origin.port ?? 443) { return true }
+        guard origin.host == "github.com", (origin.port ?? 443) == 443, (destination.port ?? 443) == 443 else {
+            return false
+        }
+        let parts = origin.pathComponents
+        guard parts.count == 7, parts[3] == "releases",
+              parts[4] == "download" || (parts[4] == "latest" && parts[5] == "download") else { return false }
+        return destination.host == "release-assets.githubusercontent.com" || destination.host == "objects.githubusercontent.com"
+    }
+
     private static func parts(_ version: String) -> [Int]? {
         let parts = version.split(separator: ".", omittingEmptySubsequences: false)
         let values = parts.compactMap { part -> Int? in
@@ -103,7 +115,7 @@ private final class UpdateDownload: NSObject, URLSessionDownloadDelegate, @unche
 
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-        guard let next = request.url, SignedRelease.safeURL(next), next.host == url.host else {
+        guard let next = request.url, SignedRelease.permitsDownloadDestination(next, from: url) else {
             completionHandler(nil)
             return
         }
@@ -118,7 +130,7 @@ private final class UpdateDownload: NSObject, URLSessionDownloadDelegate, @unche
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {
         guard let response = downloadTask.response as? HTTPURLResponse, response.statusCode == 200,
-              let final = response.url, SignedRelease.safeURL(final), final.host == url.host,
+              let final = response.url, SignedRelease.permitsDownloadDestination(final, from: url),
               let size = try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size <= maxBytes else { deliver(.failure(UpdateError.transport)); return }
         let copied = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

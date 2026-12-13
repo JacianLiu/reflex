@@ -6,7 +6,7 @@ Reflex maps external macOS HID buttons to keyboard shortcuts and can switch the 
 
 ## Install
 
-Requires macOS 14 or later. Open `dist/Reflex.dmg`, drag **Reflex** into **Applications**, and launch it. The local build uses ad-hoc signing. If macOS blocks this trusted local copy, open **System Settings → Privacy & Security → Open Anyway** after the first launch attempt. Installations or rebuilds with a different signature may require granting input permissions again.
+Requires macOS 14 or later. Releases use a single Universal DMG for Apple silicon and Intel Macs. Open the downloaded DMG or the local `dist/Reflex.dmg`, drag **Reflex** into **Applications**, and launch it. Ad-hoc signed local and preview builds are not notarized. If macOS blocks a trusted local copy, use **System Settings → Privacy & Security → Open Anyway** after trying to launch it. Installations or rebuilds with a different signature may require granting input permissions again. [GitHub Releases](https://github.com/JacianLiu/reflex/releases)
 
 To build from source, install Swift 6 and the macOS SDK, Rust with Cargo, and Python 3. Cargo fetches locked dependencies at build time. The installed app includes the native Helper.
 

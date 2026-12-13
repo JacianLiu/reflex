@@ -3,6 +3,29 @@ import Foundation
 import Testing
 @testable import Reflex
 
+@Test("GitHub release assets may redirect to GitHub's download host")
+func updateRedirects() throws {
+    let base = "https://github.com/example/reflex"
+    let feed = try #require(URL(string: base + "/releases/latest/download/update.json"))
+    let asset = try #require(URL(string: base + "/releases/download/v1.2.3/Reflex-1.2.3-macOS-universal.dmg"))
+    let cdn = try #require(URL(string: "https://release-assets.githubusercontent.com/github-production-release-asset/123/456"))
+    let other = try #require(URL(string: "https://cdn.example.org/update.json"))
+    let regular = try #require(URL(string: base + "/blob/main/README.md"))
+    let insecure = try #require(URL(string: "http://release-assets.githubusercontent.com/asset"))
+    let spoofed = try #require(URL(string: "https://release-assets.githubusercontent.com.example.org/asset"))
+    let externalFeed = try #require(URL(string: "https://cdn.example.org/feed.json"))
+
+    #expect(SignedRelease.permitsDownloadDestination(cdn, from: feed))
+    #expect(SignedRelease.permitsDownloadDestination(cdn, from: asset))
+    #expect(SignedRelease.permitsDownloadDestination(asset, from: feed))
+    #expect(SignedRelease.permitsDownloadDestination(externalFeed, from: other))
+    #expect(!SignedRelease.permitsDownloadDestination(other, from: asset))
+    #expect(!SignedRelease.permitsDownloadDestination(cdn, from: regular))
+    #expect(!SignedRelease.permitsDownloadDestination(cdn, from: externalFeed))
+    #expect(!SignedRelease.permitsDownloadDestination(insecure, from: feed))
+    #expect(!SignedRelease.permitsDownloadDestination(spoofed, from: feed))
+}
+
 @Test("An audio HID interface alone does not establish headphone jack presence")
 func headphoneJackPresence() {
     #expect(!CoreAudioHardware.detectsHeadphones(jack: nil, uid: "BuiltInSpeakerDevice", source: 0x6973_706B))

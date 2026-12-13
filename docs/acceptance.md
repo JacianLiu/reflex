@@ -6,10 +6,11 @@
 
 | 命令或检查 | 结果 |
 | --- | --- |
-| `swift test --disable-xctest` | 已通过。33 项 Swift Testing 用例，含新按键默认单击、手势分组、耳机接入判断和映射恢复 |
+| `swift test --disable-xctest` | 已通过。34 项 Swift Testing 用例，新增 GitHub Releases 下载跳转校验，含新按键默认单击、手势分组、耳机接入判断和映射恢复 |
 | `cargo test --workspace --locked` | 已通过。34 项 Rust 单元测试，含锁定版解析器和本 Helper 测试 |
 | `ARCHS="arm64 x86_64" ./build.sh` | 已通过。Reflex 与 Helper 均为 Universal，两个架构的最小部署版本均为 macOS 14.0 |
 | `scripts/make-dmg.sh` 与 `hdiutil verify` | 已通过。实际只读挂载，确认 Applications 链接，复制出 App 并验证嵌套 ad-hoc 签名及二进制一致性 |
+| `scripts/package-release.sh` | 已通过。本机重新生成版本化 Universal DMG，验收应用版本、构建号、两个架构、嵌套签名和 SHA-256 |
 | 打包后进程检查 | 从复制出的 App 执行 bundled Helper，确认无接收器时返回 schema 1 的 absent 状态及可解析的设备发现 JSON。打包 GUI 启动、找到 Helper，验证普通退出和 SIGTERM 清理。x86_64 App 与 Helper 也在 Apple Silicon 的现有 Rosetta 环境中通过启动检查 |
 | 本地化资源 | 已通过。从最终 DMG 复制 App，在 arm64 与 Rosetta x86_64 上验证中英文资源查找与启动，分别以英文和中文系统语言参数运行 |
 | 紧凑界面 | 已用示例映射检查 680 点宽的中文浅色界面和 620 点宽的英文深色界面。最终安装包在 arm64 与 Rosetta x86_64 上通过主窗口及原生设置工具栏启动检查 |

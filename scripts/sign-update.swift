@@ -37,10 +37,16 @@ if args.count == 2 && args[0] == "--generate" {
     try generate(args[1])
     exit(0)
 }
+if args.count == 2 && args[0] == "--public-key" {
+    let key = try Curve25519.Signing.PrivateKey(rawRepresentation: Data(contentsOf: URL(fileURLWithPath: args[1])))
+    print(key.publicKey.rawRepresentation.base64EncodedString())
+    exit(0)
+}
 guard args.count == 6, args[0] == "--sign" else {
     fail("""
     Usage:
       swift scripts/sign-update.swift --generate /private/path/reflex-update.key
+      swift scripts/sign-update.swift --public-key /private/path/reflex-update.key
       swift scripts/sign-update.swift --sign /private/path/reflex-update.key dist/Reflex.dmg 1.0.1 https://host/Reflex.dmg dist/update.json
     """)
 }

@@ -6,7 +6,7 @@ Reflex 将 macOS 外设按键映射为快捷键，也可以根据兼容 DJI Mic 
 
 ## 安装
 
-需要 macOS 14 或更新版本。打开 `dist/Reflex.dmg`，把 **Reflex** 拖到 **应用程序** 后启动。本地包使用 ad-hoc 签名。如果 macOS 拦截这份可信本地副本，首次尝试打开后可到 **系统设置 → 隐私与安全性 → 仍要打开**。安装或重建后签名发生变化时，可能需要重新授予权限。
+需要 macOS 14 或更新版本。正式发布的 Universal DMG 同时支持 Apple 芯片和 Intel Mac。打开下载的 DMG 或本地构建的 `dist/Reflex.dmg`，把 **Reflex** 拖到 **应用程序** 后启动。临时签名的本地包和预览版未经 Apple 公证。如果 macOS 拦截你信任的本地副本，首次尝试打开后可到 **系统设置 → 隐私与安全性 → 仍要打开**。签名发生变化时可能需要重新授予权限。 [GitHub Releases](https://github.com/JacianLiu/reflex/releases)
 
 从源码构建需要 Swift 6、macOS SDK、Rust/Cargo 和 Python 3。Cargo 在构建时下载锁定依赖。安装后的 Reflex 自带原生 Helper。
 

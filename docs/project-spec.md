@@ -146,6 +146,27 @@
 
 - 交付 Reflex 1.0.4 的源码、测试、许可证和文档到项目 GitHub 仓库。构建产物按仓库配置保存在本地 `dist/`。
 
+### 11. 3.5 毫米与蓝牙设备的识别方式
+
+用户原话摘录：
+
+> 有没有办法针对 3.5 毫米接口判定设备的来源？有哪些办法？另外还有哪些可以用来判定设备唯一标识的方式？比如我的蓝牙耳机，像 AirPods 这种，它是不是能识别到这个设备的唯一标识？
+
+- DJI 的快捷键映射按可区分的接收器或按键接口识别。发射器槽位计入状态监测。键事件没有发射器来源时，两支发射器共用该接收器的规则。
+- 普通模拟 3.5 毫米连接可检测插入，也可在硬件支持时判断阻抗范围或读取线控功能。这些信号不能稳定区分同一耳机口先后插入的两副耳机。可选方式包括手动选配置，或让每副耳机使用一个有独立标识且能透传线控事件的 USB 音频适配器。 [Apple 耳机口阻抗检测](https://support.apple.com/en-us/108351) · [模拟线控电气规范](https://source.android.com/docs/core/interaction/accessories/headset/plug-headset-spec)
+- 蓝牙名称、厂商和产品 ID 用于显示设备或型号。可用的序列号、系统暴露的蓝牙地址及本机配发的 BLE UUID 可用于区分实例。Core Audio UID 用于关联音频设备，USB 音频设备缺少序列号时，其 UID 可能依赖端口。 [Apple 蓝牙设备接口](https://developer.apple.com/documentation/iobluetooth/iobluetoothdevice) · [Apple Core Bluetooth UUID](https://developer.apple.com/documentation/corebluetooth/cbpeer/identifier) · [Apple USB 音频 UID](https://developer.apple.com/documentation/technotes/tn3190-usb-audio-device-design-considerations)
+- AirPods 的型号和序列号可在系统设置查看。原版 PX7 在配对列表显示产品名，支持 USB 音频，3.5 毫米模式的音量和播放按键不工作。Reflex 1.0.4 从 macOS 暴露的 HID 接口读取身份和事件。AirPods 或 PX7 是否提供可用的带来源按键事件，仍需分别实测。本机检查时未发现这两个型号的在线 HID 接口。 [Apple AirPods 信息](https://support.apple.com/en-gb/guide/airpods/dev8e2bab236/web) · [PX7 蓝牙配对](https://www.bowerswilkins.com/on/demandware.static/-/Sites-master-catalog-soundunited/default/bowers/Files/PX7%20Manual.pdf#page=6) · [PX7 有线连接](https://www.bowerswilkins.com/on/demandware.static/-/Sites-master-catalog-soundunited/default/bowers/Files/PX7%20Manual.pdf#page=7)
+
+- 用户进一步确认耳机型号为 **Px7 S3**，并询问它与 AirPods 蓝牙连接后能否各自识别和读取按键。macOS 的蓝牙设备列表可分别识别连接。Reflex 1.0.4 只监听系统公开的 HID 接口，设备出现在蓝牙列表并不能确认它的按键会以带来源的 HID 事件交给 Reflex。AirPods 的播放键表现取决于代际。Px7 S3 提供播放／暂停、音量及通话等控制。两副耳机各自有哪些事件可学习、是否带来源仍待真机验证。本次读到的 macOS 15.6.1 蓝牙列表没有已连接条目。 [Apple 蓝牙设置](https://support.apple.com/guide/mac-help/blth8111/mac) · [AirPods 控制](https://support.apple.com/guide/airpods/use-controls-and-gestures-with-your-airpods-devb2c431317/web) · [Px7 S3 控制](https://www.bowerswilkins.com/on/demandware.static/-/Library-Sites-bowers_europe_shared/default/dw9d876cb8/downloads/Px7S3_Manual_250905.pdf#page=3)
+
+### 12. 从 GitHub Actions 自动打包和发版
+
+用户要求自动生成 macOS DMG，参考版本号、文件名和自动更新的发布方式。安装包要兼容 Apple 芯片和 Intel，优先保证 Apple 芯片。
+
+- 使用 Apple 芯片运行器构建一个 Universal DMG，包含 arm64 和 x86_64。推送 `vX.Y.Z` 标签时，按标签设置应用版本、生成安装包和校验文件并发版。手动运行只生成 Actions 构建产物。
+- Apple 凭证齐备时自动签名和公证。未配置凭证的标签生成预览版。正式版可用项目现有 Ed25519 签名清单发布更新。 [发布文档](release.md#github-actions-发版)
+- 已在本机构建、挂载并核对带版本文件名的 Universal DMG、两个架构和 SHA-256。34 项 Swift 测试与 34 项 Rust 测试通过。使用临时 Ed25519 密钥验证公钥导出和最终镜像的签名清单。
+
 ## 当前交付状态与待验证事项
 
 - 当前本地交付为 Reflex 1.0.4，App 与 DMG 位于 `dist/`。构建支持 arm64 和 x86_64，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple Silicon 上的 Rosetta。

@@ -1,7 +1,7 @@
-// Renders Resources/dmg-background.png (and @2x). Run: swift scripts/dmg-background.swift
+// Render the optional Finder background at the output path supplied by make-dmg.sh.
 import AppKit
 
-func render(scale: Int) -> Data {
+func render(scale: Int, instruction: String) -> Data {
     let w = 640 * scale, h = 400 * scale, s = CGFloat(scale)
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -27,12 +27,18 @@ func render(scale: Int) -> Data {
     arrow.stroke()
 
     let para = NSMutableParagraphStyle(); para.alignment = .center
-    let text = NSAttributedString(string: "Drag VibeKey to Applications", attributes: [
+    let text = NSAttributedString(string: instruction, attributes: [
         .font: NSFont.systemFont(ofSize: 15 * s, weight: .medium),
         .foregroundColor: NSColor(white: 0.35, alpha: 1), .paragraphStyle: para])
     text.draw(in: NSRect(x: 0, y: 70 * s, width: CGFloat(w), height: 24 * s))
     NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])!
+    return rep.tiffRepresentation!
 }
-try! render(scale: 1).write(to: URL(fileURLWithPath: "Resources/dmg-background.png"))
-try! render(scale: 2).write(to: URL(fileURLWithPath: "Resources/dmg-background@2x.png"))
+let arguments = CommandLine.arguments
+let language = arguments.count == 3 ? arguments[2] : "zh-Hans"
+guard (2...3).contains(arguments.count), ["zh-Hans", "en"].contains(language) else {
+    fputs("Usage: swift scripts/dmg-background.swift /path/to/background.tiff [zh-Hans|en]\n", stderr)
+    exit(2)
+}
+let instruction = language == "en" ? "Drag Reflex to Applications" : "将 Reflex 拖到「应用程序」"
+try render(scale: 1, instruction: instruction).write(to: URL(fileURLWithPath: arguments[1]), options: .atomic)

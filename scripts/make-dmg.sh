@@ -1,62 +1,74 @@
 #!/bin/bash
-# Package dist/VibeKey.app into dist/VibeKey.dmg with a drag-to-Applications layout.
-# Run after ./build.sh.
+# Package the signed Reflex app and an Applications shortcut.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-APP=dist/VibeKey.app
-DMG=dist/VibeKey.dmg
-VOL=VibeKey
-[ -d "$APP" ] || { echo "Run ./build.sh first"; exit 1; }
-
+APP=dist/Reflex.app
+DMG=dist/Reflex.dmg
+VOL=Reflex
+[[ -d "$APP" ]] || { echo "Run ./build.sh first" >&2; exit 1; }
+codesign --verify --deep --strict "$APP"
 STAGE=$(mktemp -d)
-RW=$(mktemp -u).dmg
-trap 'rm -rf "$STAGE" "$RW"' EXIT
-cp -R "$APP" "$STAGE/"
-ln -s /Applications "$STAGE/Applications"
-mkdir "$STAGE/.background"
-cp Resources/dmg-background.tiff "$STAGE/.background/background.tiff"
+DEV=""
+cleanup() {
+  if [[ -n "$DEV" ]]; then hdiutil detach "$DEV" -quiet || true; fi
+  rm -rf "$STAGE"
+}
+trap cleanup EXIT
 
-hdiutil detach "/Volumes/$VOL" -quiet 2>/dev/null || true
-hdiutil create -volname "$VOL" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$RW" >/dev/null
-DEV=$(hdiutil attach "$RW" -readwrite -noverify -noautoopen | awk '/Apple_HFS/{print $1}')
+mkdir "$STAGE/files"
+ditto "$APP" "$STAGE/files/Reflex.app"
+ln -s /Applications "$STAGE/files/Applications"
 
-# Window layout (best effort: needs Finder automation permission)
-osascript <<OSA || echo "warning: Finder layout skipped"
+if [[ "${DMG_FINDER_LAYOUT:-0}" == "1" ]]; then
+  RW="$STAGE/stage.dmg"
+  mkdir "$STAGE/files/.background"
+  "${SWIFT_BIN:-swift}" scripts/dmg-background.swift "$STAGE/files/.background/background.tiff" "${DMG_LANGUAGE:-zh-Hans}"
+  hdiutil create -volname "$VOL" -srcfolder "$STAGE/files" -fs HFS+ -format UDRW "$RW" >/dev/null
+  DEV=$(hdiutil attach "$RW" -readwrite -noverify -noautoopen | awk '/Apple_HFS/{print $1}')
+  osascript <<OSA || echo "Finder layout could not be applied."
 tell application "Finder"
   tell disk "$VOL"
     open
     set current view of container window to icon view
     set toolbar visible of container window to false
     set statusbar visible of container window to false
-    set the bounds of container window to {200, 120, 840, 590}
-    set opts to the icon view options of container window
+    set bounds of container window to {200, 120, 840, 590}
+    set opts to icon view options of container window
     set arrangement of opts to not arranged
     set icon size of opts to 112
     set background picture of opts to file ".background:background.tiff"
-    set position of item "VibeKey.app" of container window to {170, 200}
+    set position of item "Reflex.app" of container window to {170, 200}
     set position of item "Applications" of container window to {470, 200}
     update without registering applications
-    delay 1
     close
   end tell
 end tell
 OSA
-
-cp Resources/AppIcon.icns "/Volumes/$VOL/.VolumeIcon.icns"
-SetFile -a C "/Volumes/$VOL" 2>/dev/null || true
-sync
-hdiutil detach "$DEV" -quiet
-rm -f "$DMG"
-hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
-pick() { security find-identity -v -p codesigning | grep "$1" | head -1 | awk '{print $2}'; }
-IDENTITY="${SIGN_IDENTITY:-$(pick 'Developer ID Application')}"
-IDENTITY="${IDENTITY:-$(pick 'Apple Development')}"
-[ -n "$IDENTITY" ] && codesign --timestamp --sign "$IDENTITY" "$DMG"
-
-# Notarize + staple when App Store Connect API credentials are given:
-#   NOTARY_KEY=/path/AuthKey_XXXX.p8 NOTARY_KEY_ID=XXXX NOTARY_ISSUER=<uuid> scripts/make-dmg.sh
-if [ -n "${NOTARY_KEY:-}" ]; then
-  xcrun notarytool submit "$DMG" --key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait
-  xcrun stapler staple "$DMG"
+  sync
+  hdiutil detach "$DEV" -quiet
+  DEV=""
+  hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$STAGE/Reflex.dmg" >/dev/null
+else
+  hdiutil create -volname "$VOL" -srcfolder "$STAGE/files" -fs HFS+ -format UDZO \
+    -imagekey zlib-level=9 "$STAGE/Reflex.dmg" >/dev/null
 fi
+
+identity() { security find-identity -v -p codesigning | awk -v search="$1" 'index($0, search) && !found { print $2; found=1 }'; }
+signer="${SIGN_IDENTITY:-$(identity 'Developer ID Application')}"
+if [[ -n "$signer" && "$signer" != "-" ]]; then
+  codesign --timestamp --sign "$signer" "$STAGE/Reflex.dmg"
+fi
+
+if [[ -n "${NOTARY_PROFILE:-}${NOTARY_KEY:-}" ]]; then
+  if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+    xcrun notarytool submit "$STAGE/Reflex.dmg" --keychain-profile "$NOTARY_PROFILE" --wait
+  else
+    xcrun notarytool submit "$STAGE/Reflex.dmg" --key "$NOTARY_KEY" \
+      --key-id "${NOTARY_KEY_ID:?}" --issuer "${NOTARY_ISSUER:?}" --wait
+  fi
+  xcrun stapler staple "$STAGE/Reflex.dmg"
+fi
+
+hdiutil verify "$STAGE/Reflex.dmg" >/dev/null
+mv -f "$STAGE/Reflex.dmg" "$DMG"
 echo "Built $DMG"

@@ -1,90 +1,62 @@
-<p align="center">
-  <img src="docs/icon.png" width="128" alt="VibeKey icon">
-</p>
+# Reflex
 
-<h1 align="center">VibeKey</h1>
+Reflex 将 macOS 外设按键映射为快捷键，也可以根据兼容 DJI Mic Mini 系列 USB 接收器的状态切换系统默认麦克风。
 
-<p align="center">
-  Turn the button on your wireless mic into any keyboard shortcut — vibe code without touching the keyboard.
-  <br>
-  <b>English</b> · <a href="README.zh-CN.md">中文</a>
-</p>
+[English](README.en.md) · [架构和迁移](docs/architecture.md) · [功能对齐](docs/feature-parity.md) · [真机验收](docs/acceptance.md)
 
-<p align="center">
-  <img src="docs/screenshot-dark.png" width="720" alt="VibeKey">
-</p>
+## 安装
 
-## Why
+需要 macOS 14 或更新版本。打开 `dist/Reflex.dmg`，把 **Reflex** 拖到 **应用程序** 后启动。本地包使用 ad-hoc 签名。如果 macOS 拦截这份可信本地副本，首次尝试打开后可到 **系统设置 → 隐私与安全性 → 仍要打开**。安装或重建后签名发生变化时，可能需要重新授予权限。
 
-Coding by voice is great until you have to reach for the keyboard to start dictation. Many wireless mic receivers (e.g. the DJI Mic receiver) have a button, but macOS only treats it as a media key — volume up, play/pause.
-
-VibeKey grabs that button and sends the shortcut you actually want instead: start your voice input method, toggle push-to-talk, submit a prompt, anything.
-
-## Features
-
-- **Learn any button** — click *Add Button*, press the button on your device, done.
-- **Any shortcut** — key combos (`⌃⌥Space`, `⌘↩`…) or a lone modifier such as **Right ⌥** or **fn**, which many dictation tools use.
-- **Gestures** — one button, several shortcuts: *Tap*, *Double* tap, *Long* press (0.5 s), *Hold*, which keeps the key down while you hold the button (push-to-talk), or *Toggle*, where one press holds the key down and the next releases it. Add the same button again to give it another gesture.
-- **Keypads too** — small Bluetooth or USB keypads and page turners work as well as media buttons.
-- **Replaces the original action** — the mapped button no longer changes your volume. Unmapped media buttons on the same device keep working.
-- **Stays out of the way** — no menu bar icon by default, launches at login, opens its window when you launch it again.
-
-<p align="center">
-  <img src="docs/screenshot-learning.png" width="45%" alt="Learning a button">
-  &nbsp;
-  <img src="docs/screenshot-light.png" width="45%" alt="Light mode">
-</p>
-
-## Install
-
-Requires macOS 14 or later.
-
-**Download:** grab `VibeKey.dmg` from [Releases](../../releases), open it, and drag VibeKey into Applications. The app is signed with Developer ID and notarized by Apple.
-
-**Build from source:**
+从源码构建需要 Swift 6、macOS SDK、Rust/Cargo 和 Python 3。Cargo 在构建时下载锁定依赖。安装后的 Reflex 自带原生 Helper。
 
 ```bash
-git clone https://github.com/Outblock/vibekey.git
-cd vibekey
-./build.sh --install    # builds, signs, copies to /Applications and launches
+swift test --disable-xctest
+cargo test --workspace --locked
+./build.sh
+scripts/make-dmg.sh
 ```
 
-To package a DMG yourself: `./build.sh && scripts/make-dmg.sh` → `dist/VibeKey.dmg`. Set `NOTARY_KEY`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` (an App Store Connect API key) to notarize it too.
+产物为 `dist/Reflex.app` 和 `dist/Reflex.dmg`。运行 `./build.sh --install` 可安装并打开 Reflex。构建默认使用本机架构。安装两种 Rust target 后，设定 `ARCHS="arm64 x86_64"` 可构建通用版本。如果系统 SwiftPM 不可用，可通过 `SWIFT_BIN` 指定独立工具链。签名、公证和更新源配置见 [发布文档](docs/release.md)。
 
-`build.sh` signs with the first *Developer ID Application* identity in your keychain, then *Apple Development*, else ad-hoc. Set `SIGN_IDENTITY` to choose one. A stable signature keeps the permissions below across rebuilds.
+## 界面语言
 
-## Usage
+首次启动默认使用简体中文。打开 **设置 → 通用 → 界面 → 语言**，即可切换为 **English** 或切回 **简体中文**。设置窗口和菜单栏即时更新，重启后保留选择。macOS 自己提供的权限页面和部分系统对话框控件仍使用系统语言。
 
-1. Open VibeKey and grant the two permissions it asks for:
-   - **Input Monitoring** — to read the button on your device
-   - **Accessibility** — to send the keyboard shortcut
-2. Click **Add Button**, then press the button on your mic receiver.
-3. Click **Set Shortcut** and press the keys you want (or a single modifier like Right ⌥).
-4. Choose **Tap**, **Double**, **Long**, **Hold** or **Toggle**. To put another gesture on the same button, click **Add Button** and press it again.
+## 设置外设按键
 
-To bring the window back later, launch VibeKey again from Spotlight or Launchpad.
+1. 授予 **输入监控** 和 **辅助功能**。前者用来读取外设按键，后者用来发送快捷键。系统提示后按需重启 Reflex。
+2. 点 **添加按键**，按一下外设。新按键下会先出现一条 **单击**，点 **设置快捷键** 即可录制。录制单独右 Option 时按下再释放。录制右 Option + 反斜杠时按住右 Option，再按反斜杠。
+3. 在按键标题旁打开 **添加手势**，选择双击、三击等手势，新增的规则会列在同一个按键下。每条手势可单独设快捷键、动作和开关。**点按** 模拟一次点按，**切换按住** 在下一次同手势前保持按下，**跟随按住** 随物理按压和释放，**动作序列** 执行在 **释放后** 中选择的后续快捷键及延时。
+4. 在手势行打开 **规则设置…**，设置应用 Bundle ID、语音预设、备用快捷键或释放后的动作。应用专属规则优先，其后使用全局规则。手势开始时锁定前台应用和快捷键。后续动作只在同一应用持续处于前台时执行。如果需要延时提交，单独录制 Return。
 
-## How it works
+只配置单击时，松开即触发，无多击等待。启用双击或三击后，在 **设置** 调整多击窗口，默认 420 ms，可选 150–800 ms。未配置的次数不触发。支持持续按压的普通设备长按阈值为 500 ms。DJI 连接键在硬件上处理长按，Reflex 支持单击、双击、三击，也可用「切换按住」实现按一下开始、再按一下结束。**OpenLess 示例** 只填充空闲的全局手势。
 
-- Uses `IOHIDManager` to watch HID devices on the Consumer Control (media keys), Telephony and Keyboard usage pages.
-- Devices with an active mapping are opened with `kIOHIDOptionsTypeSeizeDevice`, so macOS stops acting on their buttons; unmapped media keys are re-sent to the system. macOS doesn't let apps seize keyboards, so on a keypad VibeKey only listens and the key's own action still reaches the system: set the keypad to a key that does nothing on its own.
-- Shortcuts are synthesized with `CGEvent`. Modifier-only shortcuts are posted as `flagsChanged` events, including the left/right device bits so apps can tell **Right ⌥** from Left ⌥.
+同型号外设无法区分时，用 **重新绑定按键**，暂时只连接目标外设再绑定。普通键盘接口和部分外设仅支持监听，系统仍可能收到原键。某些蓝牙翻页器不论实际按多久都只上报短按，可以在「规则设置…」选择对应的上报模式。
 
-Troubleshooting log: `~/Library/Logs/VibeKey.log`.
+### 耳机线控与设备识别
 
-## Tested with
+接入兼容耳机后，主窗口上方显示设备。在 **检测到的按键** 或 **耳机线控按键** 中选一个按键，也可点 **全部添加**。Reflex 创建「单击 → 点按」规则，快捷键留空供你录制。3.5 毫米耳机口通常提供播放／暂停、音量加和音量减候选。实际可用的按键取决于这副耳机是否向 macOS 上报事件。如果列表中没有你想设置的按键，可以用 **添加按键** 按一下实物试试。
 
-- DJI Mic receiver (shows up as *Wireless Mic Rx*, reports its button as *Volume +*). Holding the button sends nothing, and the power button isn't reported to the Mac, so use *Tap* or *Toggle*.
-- HanLinYue Free3 page turner (*HanLinYue Free3* over USB, *Free3-P* over Bluetooth). Over Bluetooth it sends modifier keys (⌘ ⌥ ⌃) as a ~60 ms tap however long you hold them, so *Hold* can't work. For WeChat voice input, set a key to **R-Alt** in the HanLinYue app: press once to start dictation, press any key to stop. It reports itself as an Apple keyboard over Bluetooth, so F-keys act as media keys, and it doesn't send Menu.
+USB 或蓝牙设备重新连接时，Reflex 会使用与其设备标识匹配的已保存规则。带独立序列号或蓝牙标识的同型号设备可以分别设置。无独立标识时，可以按 USB 端口分别设置。同一耳机口上的普通 3.5 毫米耳机共用一套配置。可在 **设置 → 设备** 查看识别方式。
 
-Other receivers, presenters, and headsets that send media keys should work too. PRs and device reports welcome.
+## 使用 DJI 智能音频
 
-## Credits
+1. 插入兼容 USB 接收器，打开 **设置 → 设备**。分别查看 TX1/TX2 的连接、充电和电量档位。v1 协议仅以连接状态判断，充电与电量显示未知。
+2. 明确选择无线输入及不同的备用麦克风。如果找到唯一匹配的 USB 输入，界面会推荐它作为无线输入，并推荐可用的内置麦克风作为备用。
+3. 确认 **自动切换系统默认输入**。有任一发射器可用就保持 DJI，全部入仓或失联时回退，恢复连接后切回。监测故障只在 Reflex 仍控制当前 DJI 输入时回退。手动修改系统默认输入后，自动接管会暂停，直到接收器可用性变化或点 **恢复自动切换**。
+4. 如果希望 OpenLess 跟随切换，把输入设为 **系统默认（System Default）**。选择固定输入或已经打开音频流的应用可能继续使用原设备。
 
-Inspired by [VIBE FAST](https://github.com/fantasea-code/vibefast), the Windows tool that does the same with AutoHotkey.
+DJI 状态监测可独立开关。关闭后，接收器仍在线时 Reflex 无法感知发射器断连。Reflex 菜单中的 **紧急停止** 会暂停映射、取消待定动作，并在有辅助功能权限时释放虚拟键。强制杀死进程或撤销授权可能使释放来不及发生。需要时重新打开 Reflex 并恢复授权。
 
-DJI is a trademark of its owner; this project is not affiliated with DJI.
+## 故障排查
 
-## License
+- **设备按钮学不到。** 检查输入监控，确认是系统可见的媒体、电话或键盘 HID 事件。可先换 USB 排查蓝牙上报差异。
+- **按键仍调音量或输入字符。** 检查两项权限及接口的提示。部分设备只能监听。Reflex 对可独占的接口透传原有支持的未映射媒体按键。
+- **DJI 协议不可用。** 退出 MicShift、DJI Mic Control 等软件，重插接收器或关闭再打开监测。蓝牙直连只有系统实际暴露的 HID 能力。
+- **未切换默认输入。** 在 **设置 → 设备** 中查看 的当前设备、目标和原因。确认选中可用且不同的无线与备用输入。路由只改系统默认输入。
+- **导出设备诊断。** 在 **设置 → 诊断** 扫描 USB，主动选中设备并开始只读采集，添加事件标记。预览脱敏 JSON 后保存到本地。未知二进制字段仍可能含标识符。日志在 `~/Library/Logs/Reflex.log`，可在界面清理。
 
-[MIT](LICENSE)
+菜单栏图标默认关闭。可在底部勾选，显示快捷暂停和 DJI 状态。随时从 Spotlight 或启动台打开 Reflex 返回配置窗口。无维护者更新源时，核心功能仍可离线使用。
+
+Reflex 基于 VibeKey，第三方许可见 [声明](THIRD_PARTY_NOTICES.md)。[MIT 许可证](LICENSE)。

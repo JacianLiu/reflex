@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "receiver_present": true,
+  "health": "healthy",
+  "protocol_version": 2,
+  "status_age_ms": 20,
+  "firmware": "01.02.03.04",
+  "model": null,
+  "transmitters": [
+    {"slot": 1, "charging": true, "battery": 2, "level": null},
+    {"slot": 2, "charging": false, "battery": 6, "level": null}
+  ]
+}

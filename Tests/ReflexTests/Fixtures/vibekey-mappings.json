@@ -1,0 +1,6 @@
+[
+  {"id":"FE16CBBE-D3BD-41AA-9383-AF67CFA15FC8","source":{"vendorID":23,"productID":160,"usagePage":12,"usage":233,"deviceName":"Controller"},"shortcut":{"keyCode":61,"modifiers":0},"mode":"toggle","enabled":true},
+  {"id":"514BA640-F2CA-41D9-92C1-8676AC19EB34","source":{"vendorID":23,"productID":160,"usagePage":12,"usage":234,"deviceName":"Controller"},"shortcut":{"keyCode":55,"modifiers":0},"mode":"hold","enabled":false},
+  {"id":"0DC689B8-25EC-4F9A-8F10-473F2D55FEB8","source":{"vendorID":23,"productID":160,"usagePage":12,"usage":234,"deviceName":"Controller"},"shortcut":{"keyCode":42,"modifiers":524288},"mode":"doubleTap","enabled":true},
+  {"id":"9DB6CD82-1F8A-4A69-B969-21717F6BC04D","source":{"vendorID":23,"productID":160,"usagePage":12,"usage":234,"deviceName":"Controller"},"shortcut":{"keyCode":105,"modifiers":0},"mode":"longPress","enabled":true}
+]

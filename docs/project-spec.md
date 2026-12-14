@@ -166,6 +166,8 @@
 - 使用 Apple 芯片运行器构建一个 Universal DMG，包含 arm64 和 x86_64。推送 `vX.Y.Z` 标签时，按标签设置应用版本、生成安装包和校验文件并发版。手动运行只生成 Actions 构建产物。
 - Apple 凭证齐备时自动签名和公证。未配置凭证的标签生成预览版。正式版可用项目现有 Ed25519 签名清单发布更新。 [发布文档](release.md#github-actions-发版)
 - 已在本机构建、挂载并核对带版本文件名的 Universal DMG、两个架构和 SHA-256。34 项 Swift 测试与 34 项 Rust 测试通过。使用临时 Ed25519 密钥验证公钥导出和最终镜像的签名清单。
+- 首次云端试打包因 GitHub 未能分配 Apple 芯片运行器而在执行任何步骤前取消。保留 Apple 芯片运行器为默认，增加 Intel 备用运行器。两者都构建同一份 Universal 架构安装包。 [首次 Actions 记录](https://github.com/JacianLiu/reflex/actions/runs/49127601054)
+- Apple 芯片运行器重试成功。下载云端生成的 DMG 后，已核对 SHA-256、嵌套签名、两个架构和 macOS 14.0 部署目标，并从镜像在 Apple 芯片原生和 Rosetta 下试启动。 [成功运行](https://github.com/JacianLiu/reflex/actions/runs/49127601054/attempts/2)
 
 ## 当前交付状态与待验证事项
 

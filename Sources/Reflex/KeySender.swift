@@ -14,13 +14,24 @@ struct KeySender: ShortcutOutput {
     }
 
     func send(_ shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16]) {
+        Self.sendKeyboardEvent(shortcut, pressed: pressed, heldModifiers: heldModifiers,
+                               physicalKeyIsDown: physicalKeyIsDown) { event, tap in
+            event.post(tap: tap)
+        }
+    }
+
+    static func sendKeyboardEvent(_ shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16],
+                                  physicalKeyIsDown: (UInt16) -> Bool,
+                                  post: (CGEvent, CGEventTapLocation) -> Void) {
         let code = shortcut.keyCode
         guard let event = CGEvent(keyboardEventSource: Self.source, virtualKey: code, keyDown: pressed) else { return }
         if modifierKeyFlag[code] != nil { event.type = .flagsChanged }
         event.flags = CGEventFlags(rawValue: Self.flags(for: shortcut, pressed: pressed, heldModifiers: heldModifiers,
                                                         physicalKeyIsDown: physicalKeyIsDown))
         event.setIntegerValueField(.eventSourceUserData, value: Self.eventTag)
-        event.post(tap: .cghidEventTap)
+        // The executor reads HID key state to protect physical keys. Posting at the
+        // HID tap would write our virtual presses into that same state table.
+        post(event, .cgSessionEventTap)
     }
 
     static func flags(for shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16],

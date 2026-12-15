@@ -19,6 +19,17 @@ scripts/make-dmg.sh
 
 产物为 `dist/Reflex.app` 和 `dist/Reflex.dmg`。运行 `./build.sh --install` 可安装并打开 Reflex。覆盖安装前会检查新旧签名身份。默认使用本机架构。安装两种 Rust target 后，设定 `ARCHS="arm64 x86_64"` 可构建通用版本。如果系统 SwiftPM 不可用，可通过 `SWIFT_BIN` 指定独立工具链。 [升级时保留权限](docs/release.md#升级时保留权限) · [发布文档](docs/release.md)
 
+### 用本机证书更新
+
+如果已用钥匙串里的 `Reflex Local Signing` 安装 Reflex，从项目根目录执行以下命令以更新源码、签名并覆盖安装。如果你的证书名称不同，请将 `SIGN_IDENTITY` 改为原来使用的身份。
+
+```bash
+git pull --ff-only
+REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='Reflex Local Signing' ./build.sh --install
+```
+
+运行 `security find-identity -v -p codesigning` 可查看本机的签名身份。保留原证书和私钥。脚本会在签名身份不匹配时中止覆盖。直接用 GitHub 预览版的 DMG 覆盖会换回临时签名。 [创建证书与首次换签](docs/release.md#升级时保留权限)
+
 ## 界面语言
 
 首次启动默认使用简体中文。打开 **设置 → 通用 → 界面 → 语言**，即可切换为 **English** 或切回 **简体中文**。设置窗口和菜单栏即时更新，重启后保留选择。macOS 自己提供的权限页面和部分系统对话框控件仍使用系统语言。

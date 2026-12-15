@@ -6,6 +6,7 @@ Reflex 保留 VibeKey 的 SwiftPM 菜单栏应用、SwiftUI 配置窗口、IOHID
 | --- | --- |
 | HIDMonitor / ButtonLearning / BindingIndex | IOHID 发现和学习。从报告描述枚举媒体与通话按键，补充实际收到的按键。使用 transport、VID/PID、usage、主集合、接口和实例锚点关联。序列号或设备地址从 HID 接口或设备上级获取并在本地哈希。HID 回调按接口 registry ID 和 element cookie 归并按下/释放。可选单向脉冲模式 |
 | GestureRecognizer / VoiceSettings / ShortcutExecutor | 使用单调时钟。手势首事件确定前台 PID 代数和目标。存储虚拟键原组合及其所有者，按键码共享持有。配置、设备和生命周期变化取消定时器及后续动作 |
+| KeySender | 键盘快捷键经 Quartz 登录会话事件流投递。物理键状态仍从 HID 表读取，避免已投递的虚拟按下被误判为物理键占用 |
 | USBDiscovery / DJISession / HelperProcess | 用 IOKit 监听已知 VID/PID，加 30 秒兜底检查。按 USB registry ID 拉起独立 Helper。IOHID 用 locationID 关联 USB。只有单接收器且 HID 缺少 locationID 时，才使用唯一接收器关联 |
 | Rust Helper | 从已验证的厂商接口 6 Bulk IN 端点 `0x86` 被动读取。使用已锁定的上游帧解析和 Mic Mini 解码，区分 link 状态包与电量/强度等记录。每秒心跳，状态改变即时发送，1.5 秒 link 过期，2 秒接口重试，Swift 重启按 2–30 秒退避 |
 | ReceiverState / ReceiverSafety | 可信 v2 以已连接且明确未充电作为可用条件。v1 只用连接。任一 TX 可用时保持可用。无线 HID 不含可验证 TX 来源，聚合不可用时释放该接收器的动作 |

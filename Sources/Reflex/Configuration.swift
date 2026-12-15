@@ -22,7 +22,7 @@ struct Configuration: Codable, Equatable {
     var preferredInputUID: String?
 
     func multiPressWindow(for source: ButtonSource) -> Int {
-        min(800, max(150, source.multiPressMS ?? multiPressMS))
+        min(800, max(50, source.multiPressMS ?? multiPressMS))
     }
 }
 

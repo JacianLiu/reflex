@@ -276,6 +276,15 @@
 
 - 为本机登录钥匙串创建免费专用签名身份 `Reflex Local Signing`，仅设置信任用途为代码签名。两份不同的本机签名构建已双向通过指定要求检查，临时签名版也已通过显式迁移安装为 1.0.7。首次迁移后须重新授权一次。授权后覆盖下一版本的权限续用仍待实机验证。
 
+用户追问同证书升级由哪里控制、如何运行，以及 README 是否有操作说明。核对本机钥匙串和已安装 App 后，在[中文 README](../README.md#用本机证书更新)和[英文 README](../README.en.md#update-with-your-local-certificate)补充日常更新命令。证书由构建参数 `SIGN_IDENTITY` 显式指定，首次换签与日常覆盖安装的步骤见[发布文档](release.md#升级时保留权限)。
+
+### 22. DJI 映射到 Command+Shift+P 后第二次按键失效
+
+用户报告第一次触发正常，第二次无效，并指出此前的单修饰键修复可能遗漏组合键。
+
+- 用两组模拟 DJI 短按复现。两次均被识别，旧输出路径只发送第一组按下。本机 Quartz 探针确认，经 HID 入口投递的合成按下进入 HID 键状态表，释放检查误判为用户仍按住，第二次触发被拦截。此前 `fb8fbc5` 修复的是单修饰键释放事件的标志位。
+- 键盘快捷键改由登录会话的事件流投递。44 项 Swift 测试、34 项 Rust 测试通过，包括两次 Command+Shift+P、有无修饰键侧别，以及原有右 Option 和持键释放用例。真机仍需确认 DJI 发射器到用户目标应用的两次触发。 [架构](architecture.md) · [验收步骤](acceptance.md#真机验收)
+
 ## 当前交付状态与待验证事项
 
 - 1.0.7 通过 `v1.0.7` 标签触发 GitHub Actions，构建 [公开 Universal 预览版](https://github.com/JacianLiu/reflex/releases/tag/v1.0.7)（arm64 和 x86_64）及 SHA-256 校验文件。Intel 本地运行结果来自 Apple 芯片上的 Rosetta。

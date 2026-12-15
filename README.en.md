@@ -19,6 +19,17 @@ scripts/make-dmg.sh
 
 The output is `dist/Reflex.app` and `dist/Reflex.dmg`. Use `./build.sh --install` to replace and launch Reflex. It checks the signing identity before replacing an existing installation. Builds target the host architecture by default. Set `ARCHS="arm64 x86_64"` and install both Rust target libraries for a Universal build. `SWIFT_BIN` can point to a separate Swift toolchain if the system SwiftPM is broken. [Keep permissions across upgrades](docs/release.md#keep-macos-permissions-across-upgrades) · [Release](docs/release.md)
 
+### Update with your local certificate
+
+If your installed copy uses the `Reflex Local Signing` identity in Keychain, run these commands from the repository root to update the source, sign the app, and install it. If your certificate has a different name, set `SIGN_IDENTITY` to the identity you originally used.
+
+```bash
+git pull --ff-only
+REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='Reflex Local Signing' ./build.sh --install
+```
+
+Run `security find-identity -v -p codesigning` to list local identities. Keep the original certificate and private key. The installer stops if the signing identities are incompatible. Replacing the installed app with the GitHub preview switches it back to ad-hoc signing. [Certificate setup and first migration](docs/release.md#keep-macos-permissions-across-upgrades)
+
 ## Interface language
 
 Reflex starts in Simplified Chinese. To switch to English, open **设置 → 通用 → 界面 → 语言** (**Settings → General → Interface → Language**) and choose **English**. The window and menu bar update immediately. Reflex remembers your choice across launches. macOS permission screens and some system dialog controls follow the system language.

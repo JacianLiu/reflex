@@ -1,4 +1,5 @@
 import Foundation
+import CoreGraphics
 import Testing
 @testable import Reflex
 
@@ -333,6 +334,51 @@ final class FakeOutput: ShortcutOutput {
     func send(_ shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16]) {
         events.append(Event(key: shortcut.keyCode, down: pressed))
     }
+}
+
+private final class QuartzOutput: ShortcutOutput {
+    let available = true
+    private var hidKeys: Set<UInt16> = []
+    var events: [FakeOutput.Event] = []
+    func physicalKeyIsDown(_ code: UInt16) -> Bool { hidKeys.contains(code) }
+    func send(_ shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16]) {
+        KeySender.sendKeyboardEvent(shortcut, pressed: pressed, heldModifiers: heldModifiers,
+                                    physicalKeyIsDown: physicalKeyIsDown) { event, tap in
+            let key = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+            let down = event.type == .flagsChanged
+                ? event.flags.rawValue & (modifierSideBits[key] ?? 0) != 0
+                : event.type == .keyDown
+            events.append(.init(key: key, down: down))
+            // Measured on macOS: posting at the HID tap feeds back into its key-state table.
+            if tap == .cghidEventTap {
+                if down { hidKeys.insert(key) }
+                else { hidKeys.remove(key) }
+            }
+        }
+    }
+}
+
+@Test("Two DJI taps each press and release Command-Shift-P", arguments: [false, true])
+func repeatedDJIChord(sideSpecific: Bool) {
+    let out = QuartzOutput()
+    let executor = ShortcutExecutor(output: out)
+    let gestures = GestureRecognizer()
+    let button = testButton()
+    let shortcut = Shortcut(keyCode: 35, modifiers: 0x120000, modifierSides: sideSpecific ? [55, 56] : nil)
+    let action = ActiveRule(id: UUID(), action: .tap, shortcut: shortcut, followUp: [])
+    let context = RuleContext(rules: [.single: action], duration: .shortPair)
+    for time in [1.0, 2.0] {
+        #expect(gestures.input(button, pressed: true, at: time) { context }.isEmpty)
+        let completed = gestures.input(button, pressed: false, at: time + 0.03) { context }
+        #expect(completed.count == 1)
+        for event in completed { executor.handle(event, at: time + 0.03) }
+        executor.advance(to: time + 0.1)
+    }
+    let cycle: [FakeOutput.Event] = sideSpecific
+        ? [.init(key: 55, down: true), .init(key: 56, down: true), .init(key: 35, down: true),
+           .init(key: 35, down: false), .init(key: 56, down: false), .init(key: 55, down: false)]
+        : [.init(key: 35, down: true), .init(key: 35, down: false)]
+    #expect(out.events == cycle + cycle)
 }
 
 @Test("A side-specific Option chord emits real modifier edges around the main key")

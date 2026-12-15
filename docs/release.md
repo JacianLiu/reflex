@@ -54,14 +54,14 @@ macOS 会用应用签名中的指定要求识别已有权限记录。临时签�
 
 仅本机自用时，可在 **钥匙串访问 → 证书助理 → 创建证书** 建立专用证书，例如 `Reflex Local Signing`。身份类型选自签名根证书，证书类型选代码签名。用 `security find-identity -v -p codesigning` 确认这份身份可用。若钥匙串提示自签名证书不受信任，只为你自己创建的这张证书设置代码签名信任。以后重用同一证书和私钥。 [Apple 本地签名说明](https://developer.apple.com/library/archive/documentation/Security/Conceptual/CodeSigningGuide/Procedures/Procedures.html) · [钥匙串信任设置](https://support.apple.com/guide/keychain-access/kyca11871/mac)
 
-首次从旧的临时签名切到上述证书时，使用 `--allow-signing-change` 明确确认迁移。以后删去该选项，升级前会自动比较两版的签名要求。只打包给自己用时，可在构建后运行 `SIGN_IDENTITY=- scripts/make-dmg.sh`。它保留 DMG 内 App 的本地签名。
+已用该证书安装 Reflex 时，从项目根目录执行以下命令。构建脚本用 `SIGN_IDENTITY` 选择钥匙串里的身份，为 App 和 Helper 签名。安装前会检查两版的签名要求。
 
 ```bash
 REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='Reflex Local Signing' \
-  ./build.sh --install --allow-signing-change
+  ./build.sh --install
 ```
 
-以后在这台 Mac 上更新时，继续安装用同一证书签名的本机构建。直接用 GitHub 的临时签名 DMG 覆盖会再次变更签名身份。
+首次从旧的临时签名切到本机证书时，在命令末尾加上 `--allow-signing-change` 明确确认换签。只构建时去掉 `--install`，签名后的 App 位于 `dist/Reflex.app`。构建后运行 `SIGN_IDENTITY=- scripts/make-dmg.sh` 可制作自用 DMG，并保留里面 App 的本地签名。直接用 GitHub 的临时签名 DMG 覆盖会再次变更签名身份。
 
 切换签名后，如果系统设置还显示旧授权，退出 Reflex 后只清理这两条记录，再打开 `/Applications/Reflex.app` 授权一次。两条命令也可用系统设置里的「移除」操作代替。 [Apple 重置权限说明](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)
 
@@ -74,9 +74,16 @@ tccutil reset ListenEvent io.outblock.vibekey
 
 macOS uses the app’s designated code requirement to identify existing privacy grants. Ad-hoc requirements are tied to one build. For public upgrades, keep `io.outblock.vibekey` and ship notarized builds signed with Developer ID Application from the same Apple Team. For builds used only on your own Mac, reuse a dedicated code signing identity and pass `REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='<identity>'` to `build.sh`. [Apple’s code signing requirements](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
 
-The first migration to a different signer needs a fresh approval. With `build.sh --install --allow-signing-change`, you explicitly accept that one migration. Later installs omit the flag and check that the two apps satisfy each other’s signing requirements. If stale entries remain, the two `tccutil` commands above reset Accessibility and Input Monitoring just for Reflex so you can grant them to the installed build. [Apple’s privacy reset instructions](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)
+Use Keychain Access → Certificate Assistant → Create a Certificate to create a self-signed code signing certificate when setting up a Mac for the first time. Confirm the identity is available with `security find-identity -v -p codesigning`. Reuse the original certificate and private key for subsequent builds. [Apple’s local signing instructions](https://developer.apple.com/library/archive/documentation/Security/Conceptual/CodeSigningGuide/Procedures/Procedures.html)
 
-Continue installing builds signed by the same local certificate on this Mac. Replacing a locally signed build with the GitHub preview changes the signing identity again.
+Once the installed copy uses your local identity, run this command from the repository root. The build script signs the app and the Helper with that identity. It checks both apps’ signing requirements before replacing the installed copy.
+
+```bash
+REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='Reflex Local Signing' \
+  ./build.sh --install
+```
+
+Append `--allow-signing-change` for the first migration from an ad-hoc build to your local certificate. After migrating, grant permissions to the installed copy. If stale entries remain, the two `tccutil` commands above reset Accessibility and Input Monitoring just for Reflex. Replacing a locally signed build with the GitHub preview changes the signing identity again. [Apple’s privacy reset instructions](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)
 
 ## Maintainer release
 

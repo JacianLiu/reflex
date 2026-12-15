@@ -390,3 +390,32 @@ func openLessExample() {
     #expect(example[2].shortcut?.keyCode == 36)
     #expect(OpenLessExample.applying(to: example, source: wireless) == example)
 }
+
+@Test("A Right Option tap is released cleanly even when the HID state reports Left Option down")
+func modifierRelease() {
+    let rightOption = Shortcut(keyCode: 61, modifiers: 0)
+    // After the synthetic press the HID state reports key 58, not 61.
+    let reportsLeft: (UInt16) -> Bool = { $0 == 58 }
+    let down = KeySender.flags(for: rightOption, pressed: true, heldModifiers: [], physicalKeyIsDown: reportsLeft)
+    let up = KeySender.flags(for: rightOption, pressed: false, heldModifiers: [], physicalKeyIsDown: reportsLeft)
+    #expect(down == 0x80140)
+    #expect(up == 0x100)
+    // A different modifier the user holds is still carried.
+    let withShift = KeySender.flags(for: rightOption, pressed: false, heldModifiers: [], physicalKeyIsDown: { $0 == 56 })
+    #expect(withShift == 0x100 | 0x20000 | 0x02)
+}
+
+@Test("Only headsets are monitored; keyboards, mice and remotes are skipped")
+func headsetOnly() {
+    let keyboard: [(page: Int, usage: Int)] = [(1, 6), (12, 1), (1, 128), (1, 2), (1, 1)]
+    #expect(!HIDMonitor.isHeadset(transport: "Bluetooth Low Energy", usagePairs: keyboard, hasUSBAudio: false, isDJI: false))
+    #expect(!HIDMonitor.isHeadset(transport: "USB", usagePairs: keyboard, hasUSBAudio: false, isDJI: false))
+    #expect(!HIDMonitor.isHeadset(transport: "Bluetooth", usagePairs: [(1, 2)], hasUSBAudio: false, isDJI: false))
+    // SIMGOT EG280: consumer controls on a USB device with Audio class interfaces.
+    #expect(HIDMonitor.isHeadset(transport: "USB", usagePairs: [(12, 1)], hasUSBAudio: true, isDJI: false))
+    // A USB media keypad without audio is not a headset.
+    #expect(!HIDMonitor.isHeadset(transport: "USB", usagePairs: [(12, 1)], hasUSBAudio: false, isDJI: false))
+    #expect(HIDMonitor.isHeadset(transport: "Audio", usagePairs: [(12, 1)], hasUSBAudio: false, isDJI: false))
+    #expect(HIDMonitor.isHeadset(transport: "Bluetooth", usagePairs: [(12, 1), (11, 5), (0xFF00, 1)], hasUSBAudio: false, isDJI: false))
+    #expect(HIDMonitor.isHeadset(transport: "USB", usagePairs: [(1, 6)], hasUSBAudio: false, isDJI: true))
+}

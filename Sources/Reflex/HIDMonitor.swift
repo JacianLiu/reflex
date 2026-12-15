@@ -244,10 +244,55 @@ final class HIDMonitor {
         }
     }
 
+    /// Reflex maps headset controls only. Keyboards, mice and remotes are left to the system.
+    static func isHeadset(transport: String, usagePairs: [(page: Int, usage: Int)], hasUSBAudio: Bool,
+                          isDJI: Bool) -> Bool {
+        if isDJI || transport.caseInsensitiveCompare("Audio") == .orderedSame { return true }
+        if transport.caseInsensitiveCompare("USB") == .orderedSame { return hasUSBAudio }
+        // Without an audio interface to check, accept only devices that declare nothing but
+        // media and telephony controls (vendor pages aside).
+        let controls = usagePairs.filter { $0.page < 0xFF00 }
+        return !controls.isEmpty && controls.allSatisfy { $0.page == 0x0C || $0.page == 0x0B }
+    }
+
+    private static func usagePairs(_ ref: IOHIDDevice) -> [(page: Int, usage: Int)] {
+        let pairs = IOHIDDeviceGetProperty(ref, kIOHIDDeviceUsagePairsKey as CFString) as? [[String: Any]] ?? []
+        return pairs.compactMap { pair in
+            guard let page = (pair[kIOHIDDeviceUsagePageKey] as? NSNumber)?.intValue,
+                  let usage = (pair[kIOHIDDeviceUsageKey] as? NSNumber)?.intValue else { return nil }
+            return (page, usage)
+        }
+    }
+
+    /// True when the USB device that owns this HID interface also has an Audio class interface.
+    private static func hasUSBAudio(_ ref: IOHIDDevice) -> Bool {
+        var entry = IOHIDDeviceGetService(ref)
+        IOObjectRetain(entry)
+        defer { IOObjectRelease(entry) }
+        while entry != 0 && IOObjectConformsTo(entry, "IOUSBHostDevice") == 0 {
+            var parent: io_registry_entry_t = 0
+            let status = IORegistryEntryGetParentEntry(entry, kIOServicePlane, &parent)
+            IOObjectRelease(entry)
+            entry = status == KERN_SUCCESS ? parent : 0
+        }
+        guard entry != 0 else { return false }
+        var children: io_iterator_t = 0
+        guard IORegistryEntryGetChildIterator(entry, kIOServicePlane, &children) == KERN_SUCCESS else { return false }
+        defer { IOObjectRelease(children) }
+        while case let child = IOIteratorNext(children), child != 0 {
+            defer { IOObjectRelease(child) }
+            let value = IORegistryEntryCreateCFProperty(child, "bInterfaceClass" as CFString, kCFAllocatorDefault, 0)
+            if (value?.takeRetainedValue() as? NSNumber)?.intValue == 1 { return true }
+        }
+        return false
+    }
+
     private func added(_ ref: IOHIDDevice) {
         guard (IOHIDDeviceGetProperty(ref, kIOHIDBuiltInKey as CFString) as? Bool) != true,
               (IOHIDDeviceGetProperty(ref, "VirtualHIDDevice" as CFString) as? Bool) != true else { return }
         let device = Device(ref: ref)
+        guard Self.isHeadset(transport: device.identity.transport, usagePairs: Self.usagePairs(ref),
+                             hasUSBAudio: Self.hasUSBAudio(ref), isDJI: device.isDJI) else { return }
         guard !interfaces.contains(where: { $0.ref === ref || (device.registryID != 0 && $0.registryID == device.registryID) }) else { return }
         interfaces.append(device)
         guard !device.identity.isAnalogHeadset || headphoneJackConnected else { return }

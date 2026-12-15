@@ -16,18 +16,29 @@ struct KeySender: ShortcutOutput {
     func send(_ shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16]) {
         let code = shortcut.keyCode
         guard let event = CGEvent(keyboardEventSource: Self.source, virtualKey: code, keyDown: pressed) else { return }
-        var raw = shortcut.qualifiedFlags.rawValue
-        for modifier in modifierKeyFlag.keys where heldModifiers.contains(modifier) || physicalKeyIsDown(modifier) {
-            raw |= (modifierKeyFlag[modifier]?.rawValue ?? 0) | (modifierSideBits[modifier] ?? 0)
-        }
-        if let flag = modifierKeyFlag[code] {
-            event.type = .flagsChanged
-            raw |= 0x100
-            if pressed { raw |= flag.rawValue | (modifierSideBits[code] ?? 0) }
-        }
-        event.flags = CGEventFlags(rawValue: raw)
+        if modifierKeyFlag[code] != nil { event.type = .flagsChanged }
+        event.flags = CGEventFlags(rawValue: Self.flags(for: shortcut, pressed: pressed, heldModifiers: heldModifiers,
+                                                        physicalKeyIsDown: physicalKeyIsDown))
         event.setIntegerValueField(.eventSourceUserData, value: Self.eventTag)
         event.post(tap: .cghidEventTap)
+    }
+
+    static func flags(for shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16],
+                      physicalKeyIsDown: (UInt16) -> Bool) -> UInt64 {
+        let code = shortcut.keyCode
+        let own = modifierKeyFlag[code]
+        var raw = shortcut.qualifiedFlags.rawValue
+        for (modifier, flag) in modifierKeyFlag where heldModifiers.contains(modifier)
+            // The HID state records a synthetic right-side modifier as the left key, so it cannot
+            // tell Reflex's own press from a physical one in the same family.
+            || (flag != own && physicalKeyIsDown(modifier)) {
+            raw |= flag.rawValue | (modifierSideBits[modifier] ?? 0)
+        }
+        if let own {
+            raw |= 0x100
+            if pressed { raw |= own.rawValue | (modifierSideBits[code] ?? 0) }
+        }
+        return raw
     }
 
     /// Re-emit a consumer-page button that a seized device produced but that has no

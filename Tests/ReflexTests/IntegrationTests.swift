@@ -106,6 +106,106 @@ final class FakeAudio: AudioHardware {
 
 private let pair = AudioSettings(automatic: true, wirelessUID: "wireless", fallbackUID: "internal")
 
+@Test("A reconnecting DJI session falls back to the input selected before it connected")
+func remembersInputBeforeDJI() {
+    let audio = FakeAudio()
+    let router = AudioRouter(audio)
+    audio.available.removeAll { $0 == "wireless" }
+    router.refreshDevices(at: 0)
+    audio.available.append("wireless")
+    audio.current = "wireless" // macOS chose the receiver before Reflex wrote anything.
+    router.refreshDevices(at: 1)
+    var settings = pair
+    settings.fallbackUID = ""
+    router.update(receiver: "rx", settings: settings, availability: .available, at: 2)
+    router.update(receiver: "rx", settings: settings, availability: .unavailable, at: 3)
+    router.advance(to: 4)
+    #expect(audio.requested == ["headset"])
+    router.update(receiver: "rx", settings: settings, availability: .available, at: 5)
+    router.advance(to: 6)
+    #expect(audio.requested == ["headset", "wireless"])
+}
+
+@Test("A headset hotplug does not replace the remembered input or defeat a healthy DJI route")
+func headsetHotplugDuringDJI() {
+    let audio = FakeAudio()
+    audio.available.removeAll { $0 == "headset" }
+    audio.current = "internal"
+    let router = AudioRouter(audio)
+    router.refreshDevices(at: 0)
+    var settings = pair
+    settings.fallbackUID = ""
+    router.update(receiver: "rx", settings: settings, availability: .available, at: 1)
+    router.advance(to: 2)
+    audio.available.append("headset")
+    audio.current = "headset"
+    router.refreshDevices(at: 3)
+    #expect(!router.status.manual)
+    router.advance(to: 4)
+    #expect(audio.current == "wireless")
+
+    audio.current = "headset" // Explicit selection, with no inventory change.
+    router.refreshDevices(at: 6)
+    router.advance(to: 7)
+    #expect(router.status.manual)
+    #expect(audio.current == "headset")
+    router.update(receiver: "rx", settings: settings, availability: .unavailable, at: 8)
+    router.advance(to: 9)
+    #expect(audio.current == "headset")
+    audio.available.removeAll { $0 == "headset" }
+    audio.current = "internal"
+    router.refreshDevices(at: 10)
+    router.advance(to: 11)
+    #expect(audio.current == "internal")
+    #expect(router.status.target == "internal")
+}
+
+@Test("A saved input survives a restart while DJI is already the default")
+func restoresSavedInput() throws {
+    let config = Configuration(preferredInputUID: "headset")
+    let restored = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config))
+    let audio = FakeAudio()
+    audio.current = "wireless"
+    audio.available.removeAll { $0 == "headset" }
+    let router = AudioRouter(audio, preferredInput: restored.preferredInputUID)
+    router.wirelessInputs = ["wireless"]
+    router.refreshDevices(at: 0)
+    var settings = pair
+    settings.fallbackUID = ""
+    router.update(receiver: "rx", settings: settings, availability: .unavailable, at: 1)
+    router.advance(to: 2)
+    #expect(audio.current == "internal")
+    #expect(router.preferredInput == "headset")
+
+    audio.available.append("headset")
+    router.refreshDevices(at: 3)
+    router.advance(to: 4)
+    #expect(audio.current == "headset")
+    #expect(router.preferredInput == "headset")
+}
+
+@Test("System input status follows manual changes with automatic switching off")
+func defaultInputStatusWithoutRouting() {
+    let audio = FakeAudio()
+    let router = AudioRouter(audio)
+    router.refreshDevices(at: 0)
+    #expect(router.status.current == "headset")
+
+    var settings = pair
+    settings.automatic = false
+    router.update(receiver: "rx", settings: settings, availability: .available, at: 1)
+    audio.current = "internal"
+    router.observeDefault(at: 2)
+    #expect(router.status.current == "internal")
+    router.update(receiver: "rx", settings: settings, availability: .unavailable, at: 3)
+    router.advance(to: 4)
+    #expect(audio.requested.isEmpty)
+
+    audio.current = nil
+    router.observeDefault(at: 5)
+    #expect(router.status.current == nil)
+}
+
 @Test("T11/T12: no first acquisition on unknown, debounce flaps, avoid duplicate writes")
 func routingDebounce() {
     let audio = FakeAudio()

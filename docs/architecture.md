@@ -23,7 +23,7 @@ Helper IPC 是每行一个 UTF-8 JSON 对象，状态接口包含 `schema_versio
 - 对外名称、进程、SwiftPM 目标及安装包使用 Reflex。保留原 bundle identifier `io.outblock.vibekey`，便于读取原偏好及延续登录项身份。权限能否延续由 macOS 签名要求决定。推荐退出旧副本后再运行 Reflex。
 - 界面默认简体中文，可在「设置 → 界面 → 语言」切换英文。语言偏好保存在独立的 UserDefaults 项中，原有映射和配置 schema 无需迁移。诊断查看器按界面语言显示已知事件，原始日志和导出 JSON 保持稳定格式。
 - 首次打开时，从原 `UserDefaults.mappings`、`enabled` 读取并原子写入 `~/Library/Application Support/Reflex/config.json`，使用 schema 2。原偏好保留。菜单栏偏好仍使用 `showInMenuBar`，登录状态仍由 ServiceManagement 提供。
-- 原 Tap → Single/Tap，Double → Double/Tap，Long → Long Press/Tap，Hold → Hold/Mirror Hold，Toggle → Single/Toggle。原 Toggle 保留按下即切换的触发点及原优先级，编辑手势或动作后应用新手势语义。原右/左修饰物理键码保留。已有映射的默认多击窗口迁移为 300 ms，新设置为 420 ms。
+- 原 Tap → Single/Tap，Double → Double/Tap，Long → Long Press/Tap，Hold → Hold/Mirror Hold，Toggle → Single/Toggle。原 Toggle 保留按下即切换的触发点及原优先级，编辑手势或动作后应用新手势语义。原右/左修饰物理键码保留。VibeKey 旧映射迁移时沿用 300 毫秒，Reflex 已保存的窗口按原配置读取，新设置默认 200 毫秒。
 - 老映射先尝试精确匹配唯一在线接口。同型号多实例不明时规则暂停，界面可重绑。带设备锚点的映射优先使用本地哈希后的序列或系统稳定地址，没有这些字段时使用端口或共享实例标识。无法以共享标识区分两台设备时，需要断开其它设备后重绑并测试。换 USB 端口可能需要重绑。
 - 旧规则若依赖 DJI 无法稳定上报的物理 Long/Hold，规则会保留并标为不兼容。可将其改成短按 Toggle。
 - 读取或检测到未知 schema 失败时，现有配置留存。可以退出 Reflex、备份该文件，再排查内容。任何改动其他应用的快捷键均在该应用自己的设置中执行。

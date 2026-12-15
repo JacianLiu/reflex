@@ -17,7 +17,7 @@ cargo test --workspace --locked
 scripts/make-dmg.sh
 ```
 
-The output is `dist/Reflex.app` and `dist/Reflex.dmg`. Use `./build.sh --install` to replace the installed Reflex and launch it. Builds target the host architecture by default. Set `ARCHS="arm64 x86_64"` and install both Rust target libraries for a Universal build. `SWIFT_BIN` can point to a separate Swift toolchain if the system SwiftPM is broken. Maintainer signing, notarization and update steps are in [Release](docs/release.md).
+The output is `dist/Reflex.app` and `dist/Reflex.dmg`. Use `./build.sh --install` to replace and launch Reflex. It checks the signing identity before replacing an existing installation. Builds target the host architecture by default. Set `ARCHS="arm64 x86_64"` and install both Rust target libraries for a Universal build. `SWIFT_BIN` can point to a separate Swift toolchain if the system SwiftPM is broken. [Keep permissions across upgrades](docs/release.md#keep-macos-permissions-across-upgrades) · [Release](docs/release.md)
 
 ## Interface language
 
@@ -30,7 +30,9 @@ Reflex starts in Simplified Chinese. To switch to English, open **设置 → 通
 3. Open **Add Gesture** next to the button name and choose Double, Triple, or another available gesture. Each rule appears under that button with its own shortcut, action and switch. **Tap** sends a press and release. **Toggle** holds the shortcut until the same gesture runs again. **Mirror Hold** follows a compatible button's down/up lifecycle. **Sequence** runs shortcuts with the delays you record under **After release**.
 4. Choose **Rule Settings…** from a gesture row for an app Bundle ID, a voice preset, custom fallback, or subsequent shortcuts. App-specific rules take priority, then matching global rules apply. The first activation captures the app and resolved action. Subsequent actions require the same app to remain focused. Record Return explicitly if the workflow calls for submitting after a delay.
 
-A single-only mapping runs when you release the button, with no multi-press wait. When Double or Triple is configured, Reflex counts complete short presses within the window in **Settings**. Unassigned counts have no action. The default is 420 ms, adjustable from 150 to 800 ms. General HID long press is 500 ms. DJI Link buttons offer Single, Double, and Triple. Use Toggle for push-to-talk with two separate short presses. **OpenLess Example** adds bindings only to unused global gesture slots.
+A single-only mapping runs as soon as Reflex receives the release. With Double or Triple enabled, each release restarts the window for the next press. The default is 200 ms, adjustable from 150 to 800 ms in **Settings → General → Button timing**. The highest configured count runs as soon as its last press completes. Unassigned counts have no action. General HID long press is 500 ms. DJI Link buttons handle pairing in hardware, and Double or Triple requires macOS to receive every short press. Use Toggle for push-to-talk with two separate short presses. **OpenLess Example** adds bindings only to unused global gesture slots.
+
+To keep Double and reduce the Single wait, try 150 or 200 ms in **Rule Settings… → Multi-press window for this button**. This applies to all gestures on that button. OpenLess 2.0.4 also gives standalone Right Option a 150 ms grace period to distinguish it from a key combination. To skip this extra wait, choose Toggle and a custom combination in OpenLess, then map **Single → Tap** to that combination in Reflex. [OpenLess 2.0.4 hotkey implementation](https://github.com/Open-Less/openless/blob/v2.0.4-tauri/openless-all/app/crates/openless-core/src/hotkey_interpreter.rs)
 
 If two matching interfaces appear for an upgraded or unidentifiable device, use **Rebind Button** with only the intended device connected. Physical reports vary across devices. An external keyboard or other interface macOS cannot seize can still send the original key. Some Bluetooth page turners report short pulses regardless of how long you hold their buttons. Choose the matching report mode in **Rule Settings…**.
 
@@ -42,10 +44,14 @@ When a USB or Bluetooth device reconnects, Reflex uses its saved mappings. Heads
 
 ## Configure DJI audio
 
+Open **Settings → Microphone** to see the current macOS default input. It updates with system changes even when automatic switching is off.
+
 1. Connect a compatible USB receiver and open **Settings → Devices**. TX1 and TX2 show their link state, charging when available, and reported battery band. A compatible v1 stream supplies link state only.
-2. Choose the receiver's Core Audio input and a distinct fallback. If there is a unique USB match, Reflex offers it as a suggestion. Reflex suggests a built-in microphone when available.
-3. Confirm **Automatically switch the system default input**. One available transmitter keeps DJI active. If all are charging, offline, or the receiver is unplugged, Reflex falls back. A monitor fault falls back only if Reflex owns the DJI selection. A system input change you make manually pauses automatic switching until a receiver availability change or until you select **Resume Automatic Switching**.
+2. Choose the receiver's Core Audio input. Select **Last selected input** to use the non-DJI input chosen while Reflex was running, or choose a specific fallback. Reflex uses the built-in microphone if the remembered input is unavailable. Your existing fixed fallback settings carry forward.
+3. Turn on and confirm **Automatically switch the system default input**. This feature is off by default. Once enabled, one available transmitter keeps DJI active. If all are charging, offline, or the receiver is unplugged, Reflex falls back. A monitor fault falls back only if Reflex owns the DJI selection. A system input change you make manually pauses automatic switching until a receiver availability change or until you select **Resume Automatic Switching**.
 4. Choose **System Default** in OpenLess if it should follow Reflex. Applications with a fixed input or an already open stream can handle device changes differently.
+
+With automatic switching enabled, Reflex reselects DJI if macOS promotes a newly plugged-in headset while DJI remains available. The headset remains available for output, and this connection leaves the remembered fallback intact. If you manually select a system input after the device has connected, Reflex pauses automatic takeover until DJI availability changes or you select **Resume Automatic Switching**. A selection made immediately after insertion is treated as part of the connection.
 
 Hardware monitoring can be switched off independently. This disables transmitter disconnect protection while the receiver remains plugged in. **Emergency Stop** in the Reflex menu pauses mappings, cancels pending actions and releases virtual keys when Accessibility is granted. If the process is forcibly killed or permission is revoked, release cannot be guaranteed. Reopen Reflex and restore the relevant permission if needed.
 
@@ -53,6 +59,7 @@ Hardware monitoring can be switched off independently. This disables transmitter
 
 - **The input control is never detected.** Check Input Monitoring, then confirm the device sends a Consumer Control, Telephony, or supported Keyboard HID report. Switch to USB to isolate a Bluetooth report issue.
 - **One press still changes volume or types a character.** Check both permissions and the interface warning. Some external interfaces operate in listen-only mode. Consumer interfaces Reflex can seize pass through the original known media actions for unmapped buttons.
+- **A combination does not trigger OpenLess.** Verify that OpenLess has saved the same recording shortcut and modifier sides as Reflex. Try the combination directly on the Mac keyboard first. If it works there but fails from DJI, check the Reflex mapping and incoming HID events.
 - **DJI monitoring reports an access error.** Close competing vendor-control software, reconnect the receiver, or toggle monitoring. USB vendor monitoring and audio capture use separate interfaces. Bluetooth-direct operation can produce HID buttons without USB status.
 - **The default input did not change.** Check the current input, target and reason in **Settings → Devices**. Select an available fallback and confirm the pair. Reflex changes the default input only.
 - **Need a device report.** Use **Settings → Diagnostics → Scan USB Devices**, select a composite audio device and start a read-only vendor capture. Add event markers, review redacted JSON, then save locally. Unknown binary fields can still carry identifiers. Logs are bounded and can be cleared under **Diagnostics**. They live at `~/Library/Logs/Reflex.log`.

@@ -12,7 +12,7 @@ struct RuleContext: Equatable {
     var rules: [Gesture: ActiveRule] = [:]
     var focus: UInt64 = 0
     var duration: ButtonDuration = .paired
-    var window = 0.42
+    var window = Double(Configuration.defaultMultiPressMS) / 1000
 }
 
 struct GestureOutput: Equatable {

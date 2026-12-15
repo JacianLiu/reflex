@@ -79,7 +79,10 @@
 "Short press and release" = "短按和释放";
 "Individual pulses" = "独立脉冲";
 "Choose individual pulses only when the hardware sends no release report." = "仅当设备不上报释放事件时，才选择「独立脉冲」。";
-"Multi-press rules wait up to %@ ms. Hardware must report each short press." = "多击规则最多等待 %@ 毫秒。设备需上报每次短按。";
+"Multi-press window for this button" = "此按键的多击窗口";
+"Use general setting (%@ ms)" = "使用通用设置（%@ 毫秒）";
+"%@ ms" = "%@ 毫秒";
+"A shorter window reduces the single-press wait and requires faster successive presses." = "缩短窗口会减少单击等待，同时需要更快地连续按键。";
 "Gesture" = "手势";
 "Action" = "动作";
 "Single" = "单击";
@@ -157,6 +160,7 @@
 /* Settings and voice presets */
 "Button timing" = "手势与定时";
 "Multi-press window: %@ ms" = "多击窗口：%@ 毫秒";
+"A single press waits for this window if the same button also has an active double- or triple-press rule." = "同一按键同时启用双击或三击时，单击会等到多击窗口结束。";
 "Toggle time limit: Off" = "切换按住时限：关闭";
 "Toggle time limit: %@ s" = "切换按住时限：%@ 秒";
 "Focused App Voice may fall back to macOS Dictation" = "前台应用语音可回退到 macOS 听写";
@@ -226,13 +230,18 @@
 "Wireless: %@. Fallback: %@." = "无线输入：%1$@。备用输入：%2$@。";
 "Wireless input" = "无线输入";
 "Fallback input" = "备用输入";
+"Last selected input" = "上次选择的非 DJI 输入";
+"Current fallback" = "当前备用输入";
+"Uses the built-in microphone if the last selected input is unavailable." = "上次选择的输入不可用时，使用 Mac 内置麦克风。";
 "Select Input…" = "选择输入设备…";
 "Previously selected input (unavailable)" = "之前选择的输入（不可用）";
 "%@ (Built-in)" = "%@（内置）";
 "Use %@ as wireless input" = "将 %@ 用作无线输入";
-"Use %@ as fallback" = "将 %@ 用作备用输入";
 "Restore previous input when automatic switching stops" = "停止自动切换后恢复原输入";
 "System default input" = "系统默认输入";
+"Microphone" = "麦克风";
+"No default input" = "无默认输入";
+"An app with its own microphone selection may use a different input." = "单独指定了麦克风的应用可能使用其他输入设备。";
 "Target" = "目标输入";
 "Resume Automatic Switching" = "恢复自动切换";
 "Select and confirm a USB wireless input and a different fallback input." = "请分别选择并确认 USB 无线输入和另一台备用输入设备。";

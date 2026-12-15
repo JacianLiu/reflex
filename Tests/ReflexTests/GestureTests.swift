@@ -213,6 +213,73 @@ func discardClicks() {
     #expect(edge(false, 3).isEmpty)
 }
 
+@Test("A short DJI window reduces the single wait while retaining double press")
+func shortDJIWindow() throws {
+    let engine = GestureRecognizer()
+    let output = FakeOutput()
+    let executor = ShortcutExecutor(output: output)
+    let button = testButton()
+    var dji = source(vendor: 0x2CA3, product: 0x4011)
+    let config = Configuration()
+    #expect(config.multiPressWindow(for: dji) == 200)
+    dji.multiPressMS = 150
+    let restored = try JSONDecoder().decode(ButtonSource.self, from: JSONEncoder().encode(dji))
+    let window = Double(config.multiPressWindow(for: restored)) / 1000
+    let context = RuleContext(rules: [.single: rule(61), .double: rule(36)], duration: .shortPair, window: window)
+
+    #expect(engine.input(button, pressed: true, at: 1) { context }.isEmpty)
+    #expect(engine.input(button, pressed: false, at: 1.05) { context }.isEmpty)
+    #expect(engine.advance(to: 1.199).isEmpty)
+    for event in engine.advance(to: 1.201) { executor.handle(event, at: 1.201) }
+    #expect(output.events == [.init(key: 61, down: true)])
+    executor.advance(to: 1.3)
+
+    #expect(engine.input(button, pressed: true, at: 2) { context }.isEmpty)
+    #expect(engine.input(button, pressed: false, at: 2.05) { context }.isEmpty)
+    #expect(engine.input(button, pressed: true, at: 2.16) { context }.isEmpty)
+    for event in engine.input(button, pressed: false, at: 2.21, resolve: { context }) {
+        executor.handle(event, at: 2.21)
+    }
+    #expect(output.events.map(\.key) == [61, 61, 36])
+    #expect(engine.nextDeadline == nil)
+}
+
+@Test("A 200 ms window restarts after every short press and stops at the highest configured count")
+func rollingMultiPressWindow() {
+    let engine = GestureRecognizer()
+    let one = rule(61), two = rule(42), three = rule(36)
+    let doubleOnly = RuleContext(rules: [.single: one, .double: two], duration: .shortPair)
+    let tripleEnabled = RuleContext(rules: [.single: one, .double: two, .triple: three], duration: .shortPair)
+
+    func click(_ time: Double, _ context: RuleContext) -> [GestureOutput] {
+        #expect(engine.input(testButton(), pressed: true, at: time) { context }.isEmpty)
+        return engine.input(testButton(), pressed: false, at: time + 0.01) { context }
+    }
+
+    #expect(click(1, doubleOnly).isEmpty)
+    #expect(engine.advance(to: 1.209).isEmpty)
+    #expect(engine.advance(to: 1.211).map(\.rule) == [one])
+    #expect(click(2, doubleOnly).isEmpty)
+    #expect(click(2.04, doubleOnly).map(\.rule) == [two])
+    #expect(engine.nextDeadline == nil)
+
+    #expect(click(3, tripleEnabled).isEmpty)
+    #expect(click(3.04, tripleEnabled).isEmpty)
+    #expect(click(3.09, tripleEnabled).map(\.rule) == [three])
+    #expect(engine.nextDeadline == nil)
+
+    #expect(click(4, tripleEnabled).isEmpty)
+    #expect(click(4.19, tripleEnabled).isEmpty)
+    #expect(engine.advance(to: 4.211).isEmpty)
+    #expect(click(4.38, tripleEnabled).map(\.rule) == [three])
+    #expect(engine.nextDeadline == nil)
+
+    #expect(click(5, tripleEnabled).isEmpty)
+    #expect(click(5.19, tripleEnabled).isEmpty)
+    #expect(engine.advance(to: 5.399).isEmpty)
+    #expect(engine.advance(to: 5.401).map(\.rule) == [two])
+}
+
 @Test("T04: a configured pulse does not require a paired release")
 func pulse() {
     let engine = GestureRecognizer()
@@ -266,6 +333,38 @@ final class FakeOutput: ShortcutOutput {
     func send(_ shortcut: Shortcut, pressed: Bool, heldModifiers: [UInt16]) {
         events.append(Event(key: shortcut.keyCode, down: pressed))
     }
+}
+
+@Test("A side-specific Option chord emits real modifier edges around the main key")
+func sideSpecificChord() {
+    let out = FakeOutput()
+    let executor = ShortcutExecutor(output: out)
+    let shortcut = Shortcut(keyCode: 47, modifiers: 0x80000, modifierSides: [61])
+    let action = ActiveRule(id: UUID(), action: .tap, shortcut: shortcut, followUp: [])
+    let event = GestureOutput(button: testButton(), rule: action, focus: 0)
+    executor.handle(event, at: 1)
+    #expect(out.events == [.init(key: 61, down: true), .init(key: 47, down: true)])
+    out.available = false
+    executor.cancel()
+    out.available = true
+    executor.recoverReleases()
+    #expect(out.events.suffix(2) == [.init(key: 47, down: false), .init(key: 61, down: false)])
+
+    out.events.removeAll()
+    out.physical = [61]
+    executor.handle(event, at: 2)
+    executor.advance(to: 2.06)
+    #expect(out.events == [.init(key: 47, down: true), .init(key: 47, down: false)])
+
+    out.events.removeAll()
+    out.physical.removeAll()
+    executor.handle(event, at: 3)
+    let holdOption = GestureOutput(button: testButton(device: 2), rule: rule(61, .toggle), focus: 0)
+    executor.handle(holdOption, at: 3.02)
+    executor.advance(to: 3.06)
+    #expect(out.events == [.init(key: 61, down: true), .init(key: 47, down: true), .init(key: 47, down: false)])
+    executor.cancel(deviceID: 2)
+    #expect(out.events.last == .init(key: 61, down: false))
 }
 
 @Test("T06/T14: ownership uses the original key and abnormal releases discard Return")

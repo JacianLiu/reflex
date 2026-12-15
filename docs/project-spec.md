@@ -12,7 +12,10 @@
 | DJI 手机版接收器 | 搭配 DJI Mic Mini 2 时，分别验收 USB 录音、HID 按键联动、发射器状态与自动切麦。自动切麦需通过该组合的单发射器和双发射器状态验证。状态不可靠时保持自动切麦关闭，可独立使用已验证的按键映射。 |
 | 耳机与按键映射 | 只监听耳机：3.5 毫米耳机口、DJI 接收器、带音频接口的 USB 设备，以及只声明媒体和通话控制的无线设备。键盘、鼠标、遥控器不进入列表。主窗口仅提示已接入的设备。列出系统报告的线控按键，可选择按键生成待配置规则。系统提供可区分的设备标识时，重新连接后沿用该设备的映射。普通 3.5 毫米耳机共用耳机口配置。 |
 | 按键和手势层级 | 按物理按键分组，按钮标题下列出该按键的手势规则。新按键先生成一条待配置的单击，额外手势从同一个按键标题旁添加。 |
+| 当前麦克风 | 「设置 → 麦克风」实时显示 macOS 默认输入，读取状态无需开启自动切换。DJI 自动切换仍须明确启用。 |
+| DJI 备用输入 | 默认使用上次选择的非 DJI 输入，设备不在线时使用可用的内置麦克风。允许固定指定备用输入。耳机插入时由系统改选的临时输入不覆盖已记住的选择。 |
 | 交付 | 源码、可运行测试、使用文档、功能对齐清单和可安装的 macOS App/DMG。 |
+| 零付费签名与发布 | 本机重用专用自签名证书并检查升级身份。GitHub Actions 独立发布使用临时签名的 Universal 预览版。自用证书与私钥保存在本机钥匙串。 |
 | 语言 | 软件及内部界面默认简体中文。支持中英文即时切换，重启后记住语言选择。README 根入口为中文，中文与英文文档页首互链。macOS 系统自带的权限页面按系统语言显示。 |
 | 视觉与交互 | 原版 VibeKey 的紧凑原生主窗口是项目参考。主窗口以按键学习、快捷键录制和手势管理为主。语言、DJI 音频及诊断位于原生设置窗口，高级规则设置从对应映射卡打开。 |
 | 后续设计 | 所有 Reflex 界面改动遵循用户指定的 [Apple Design Skill](https://github.com/dickwu/apple-design-skill/blob/244c4464ceac61de5aedbf5e406fe4734bade999/SKILL.md)。动手前阅读与 macOS 组件对应的参考文档。设计执行摘要见 [AGENTS.md](../AGENTS.md)。 |
@@ -214,9 +217,68 @@
 
 - 版本升到 1.0.6（构建号 7），推送 `v1.0.6` 标签，由 GitHub Actions 构建 Universal DMG 并发布。 [发布文档](release.md#github-actions-发版)
 
+### 16. 核对 DJI 断连后的默认输入切换
+
+> 拉取最新代码，然后确认是否已经实现了大疆麦克风断连后自动切换主麦克风的逻辑。
+
+- 快进到 `9a509f6`（Reflex 1.0.6）后确认，启用自动切麦并选好输入时，已确认的接收器拔出或最后一支可用发射器变为不可用会切到备用输入，任一发射器恢复可用后切回 DJI。双发射器中仍有一支可用时保持 DJI。切换目标是 macOS 系统默认输入，功能默认关闭。 [配置方法](../README.md#使用-dji-智能音频)
+- 重新运行 36 项 Swift 和 34 项 Rust 测试，全部通过。本机 USB 枚举发现匹配的 `Wireless Mic Rx`（`2ca3:4011`）。本次没有执行发射器入盒、断连或实际录音切换，相关场景仍以 [真机验收记录](acceptance.md#手机版接收器--dji-mic-mini-2) 为准。
+
+### 17. 核对多击时间和 DJI 单击延迟，新增麦克风页
+
+> 另外还需要确认一下：按下按键后，在多长时间内按第二次会触发连击、双击或三击这类动作。我目前的问题是，连接大疆麦克风后，按下第一下时感觉有很长的延迟，才会触发我配置的快捷键，这个问题也请帮我一起看一下。还需要在这个工具的页面中新增一个页面，用来展示当前使用的是哪个麦克风输入设备。另外想确认：是否必须开启“自动切换系统默认输入”这个开关后，它才会执行自动切换。
+
+- 本机同一个 DJI 按键启用了单击和双击，窗口为 420 毫秒。Reflex 在每次释放后开启下一击窗口。达到最高启用次数即在释放时触发，只有单击时无多击等待。「设置 → 通用 → 手势与定时」说明等待原因，可将窗口调为 150–800 毫秒。保留 PRD 要求的单击和多击互斥语义。
+- 新增原生「设置 → 麦克风」页，复用 Core Audio 的默认输入和设备列表通知。此页显示的是系统默认输入。Reflex 默认关闭自动切换，开启硬件监测并配置不同的无线、备用输入后，还须确认开启自动切换。本机检查时系统默认输入为 `Wireless Mic Rx`，Reflex 自动切换处于关闭状态。
+- 37 项 Swift 和 34 项 Rust 测试通过。验证关闭自动切换时仍能更新当前输入，且不会写入路由。以当前设备名渲染简体中文浅色和英文深色页面，挂载本地 Universal DMG 后在 arm64 和 Rosetta 下启动麦克风页。物理按键到系统收到 HID 释放、以及 OpenLess 开始响应的时间尚未实测。
+
+### 18. 保留已选择的麦克风，处理耳机接入和录音启动等待
+
+用户要求记住 DJI 接入前的语音输入，处理 DJI 已连接后插耳机引起的默认输入切换，并报告从按 Option 到 OpenLess 录音框出现约一秒。
+
+- 备用输入选「上次选择的非 DJI 输入」时，本地按 Core Audio UID 记住此前选中的设备，Reflex 重新启动后也能使用。不可用时使用内置麦克风。明确指定的备用输入优先。自动切换开启时，耳机刚插入导致的默认输入变化在约一秒关联窗口内按设备接入处理。DJI 可用时恢复 DJI，耳机输出仍可用。设备接入后手动改变默认输入会暂停接管。
+- 本机 DJI 单击和双击的全局窗口为 420 毫秒。安装的 OpenLess 2.0.4 对右 Option 独立按键有 150 毫秒的判定窗口。增加按键级多击设置，可以只将 DJI 按键的窗口改为 150 或 200 毫秒。OpenLess 用自定义组合键可以绕过它的单修饰键判定。系统中现有快捷键和录音设置保留。 [OpenLess 2.0.4 快捷键实现](https://github.com/Open-Less/openless/blob/v2.0.4-tauri/openless-all/app/crates/openless-core/src/hotkey_interpreter.rs)
+- 41 项 Swift 和 34 项 Rust 测试通过。新增测试覆盖先前输入在 DJI 自动成为默认时的保留、耳机接入与手动选择、重启后记忆、设备离线后回退到内置麦以及 150 毫秒窗口仍可识别双击。Universal DMG 已挂载并在 arm64 和 Rosetta 下试启动。物理按键和 OpenLess 录音框的端到端耗时仍待真机计时。 [验收记录](acceptance.md)
+
+> 你提到 OpenLess 用 option 设置了一个 150 毫秒的延迟。我想确认：这个 150 毫秒的结论是从哪里得来的？如果我改用其他按键，还会遇到这个延迟问题吗？这个延迟能否取消、缩短或修改？
+
+- 复核 OpenLess 2.0.4 源码，150 毫秒是从按下时刻开始算的修饰键判定窗口。处理代码扣除已经过去的时间，只等待剩余部分。单独的 Option、Control、Shift、Command，以及纯修饰键组合走该路径。带普通主键的组合键绕过这个窗口。macOS 上 Fn 在自动和切换模式下走原生释放判定，也不能据此推定为无延迟。此常量没有设置项，保留单独 Option 并改阈值需要修改 OpenLess 源码并重新构建。 [阈值定义](https://github.com/Open-Less/openless/blob/v2.0.4-tauri/openless-all/app/crates/openless-core/src/hotkey_interpreter.rs#L17-L35) · [实际等待](https://github.com/Open-Less/openless/blob/v2.0.4-tauri/openless-all/app/crates/openless-core/src/api.rs#L6473-L6486)
+
+### 19. 右手快捷键、双击窗口和 Mic Mini 2 蓝灯
+
+用户偏好右手可单独操作的 Option 组合键，报告录音框约 500–600 毫秒后出现，并询问参考项目的双击窗口及双击发射器配对键后变蓝的含义。
+
+- 候选为右 Option + M，备选为右 Option + 句号。用于 OpenLess 时在两端录入相同的组合键。已核对 VibeKey 固定版本的 300 毫秒和 MicTrigger 固定版本的 420 毫秒，均在释放后开始等待下一次按下。MicShift 的参考用途是状态监测与切麦。键盘连击另有 QMK 和 ZMK 的 200 毫秒默认值，以及 Karabiner-Elements 延迟动作的 500 毫秒默认值。用于录音启停时，优先在 DJI 连接键仅启用单击。可可靠上报两次按键的其他设备可先试 200–250 毫秒；项目默认值维持原设置。 [VibeKey 源码](https://github.com/Outblock/vibekey/blob/d21675da6b4cf82aad923664162b1350c115f62f/Sources/VibeKey/AppModel.swift#L143-L164) · [MicTrigger 源码](https://github.com/josh-vincent/dji-mic-mini/blob/e00f7183c513b889d3da06692dec8696a505ed9c/Sources/MicTrigger/Models/PressSequenceRecognizer.swift#L21-L29) · [QMK](https://docs.qmk.fm/features/tap_dance) · [ZMK](https://zmk.dev/docs/keymaps/behaviors/tap-dance) · [Karabiner-Elements](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/to-delayed-action/)
+- DJI 手册将发射器蓝灯常亮定义为已连蓝牙设备或手机版接收器，蓝灯慢闪表示未连蓝牙设备；配对章节明确可双击配对键从蓝灯切回绿灯。用户观察到的灯号变化符合发射器处理连接模式的行为。蓝灯无法确认两次短按是否都已送达 USB HID。先比对单次和连续两次短按的 HID 按下与释放，同时记录灯号和 TX 状态，再判断该 USB 接收器与固件组合能否稳定映射双击。 [DJI 灯号](https://dl.djicdn.com/downloads/MIC_MINI_2/20260421/UM/MINI2_um_zh-cn2.pdf#page=5) · [DJI 配对说明](https://dl.djicdn.com/downloads/MIC_MINI_2/20260421/UM/MINI2_um_zh-cn2.pdf#page=10)
+
+### 20. 默认多击窗口为 200 毫秒，核对 Option 组合键
+
+用户报告 Option 加句号或问号无法触发 OpenLess，询问 Mic Mini 2 连接键能否映射双击；要求先配置为 200 毫秒，每次短按滚动计时，快速完成时立即触发最高次数。
+
+- 新配置默认 200 毫秒，本机 Reflex 的通用设置已从 420 调为 200 毫秒并核对落盘。已有逐键设置及其他用户保存的时间继续生效。一次短按松开后为下一次按下重新开窗；达到启用的最高击数时，最后一次松开即执行。若双击已完成且还有三击规则，则再等一个窗口。
+- 已核对本机 OpenLess 2.0.4 保存的录音快捷键仍为单独右 Option。Reflex 原本为侧别组合只在主键事件上附带修饰标志，而 OpenLess 的侧别监听依赖独立修饰键事件。新版 Reflex 会先发送侧别修饰键按下，再发送主键，释放顺序相反。单独 Option 和普通无侧别组合沿用原行为。测试覆盖句号组合、权限恢复后的释放与物理键已按住的情况。 [OpenLess 侧别监听](https://github.com/Open-Less/openless/blob/v2.0.4-tauri/openless-all/app/src-tauri/src/side_aware_combo.rs#L663-L684)
+- Mic Mini 2 的配对键能在发射器内识别快速双击并切换连接模式，Reflex 的双击需要 Mac 收到两组短按。蓝灯无法证明第二组有没有上报，当前组合仍待真机验证。
+- 43 项 Swift 和 34 项 Rust 测试通过。滚动窗口用例覆盖 0、40、90 毫秒快速三击、跨过首次等待期限的第三击，以及双击在有无三击规则时的触发差异。组合键还覆盖多个动作共享同一侧别修饰键时的释放。Universal DMG 挂载后已在 Apple 芯片原生模式和 Rosetta 下试启动。OpenLess 实际录音与 DJI 的两组 USB 按键事件仍待真机验证。
+
+### 21. 升级后反复丢失辅助功能和输入监控权限
+
+用户报告重装后辅助功能和输入监控需要重新授权，即使系统设置仍显示 Reflex 的旧记录，也得移除后再授权。
+
+- 已安装版和新构建都使用 `io.outblock.vibekey`，但都是临时签名，指定要求绑定到不同的代码哈希。实测两份 App 未通过签名身份匹配检查，同一 App 的双向检查通过。临时签名不能作为保留权限的升级渠道。 [Apple 签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
+- `build.sh --install` 在覆盖前检查签名身份。换签迁移使用显式选项，只在迁移时重授权。GitHub 标签发版可固定 Apple Team ID，固定后拒绝临时签名和其他团队的签名。 [升级与发布步骤](release.md#升级时保留权限)
+- 本机没有可用的代码签名身份，GitHub 仓库没有配置正式发版所需的 Apple 凭证。保留当前已安装版与权限记录。签名检查已验证相同产物通过、两份不同的临时签名不通过、固定 Team ID 时拒绝临时签名。两版固定签名实机升级的权限继承待导入证书后验证。 [验收记录](acceptance.md)
+
+> 你说的那些证书是不是要花钱？我不想花钱。另外，你还要考虑我如果发布到 GitHub 之后，别人下载这个 release 版本能不能正常使用。就是你刚才说的，我本地去构建一个签名的方案，会不会影响别人从 GitHub 下载的逻辑？
+
+- 优先走零付费方案。本机测试可复用免费的自签名证书，GitHub 公开预览版仍由 Actions 独立构建并使用临时签名。下载者无需配置证书，但可能遇到 Gatekeeper 提示并在更新后重新授权。正常个人会籍的 Developer ID 公开发版与公证依赖 Apple Developer Program，官方标价每年 99 美元或当地货币等值。 [Apple 会籍说明](https://developer.apple.com/programs/whats-included) · [发版与权限说明](release.md)
+
+> 行，就这么干吧。
+
+- 为本机登录钥匙串创建免费专用签名身份 `Reflex Local Signing`，仅设置信任用途为代码签名。两份不同的本机签名构建已双向通过指定要求检查，临时签名版也已通过显式迁移安装为 1.0.7。首次迁移后须重新授权一次。授权后覆盖下一版本的权限续用仍待实机验证。
+
 ## 当前交付状态与待验证事项
 
-- 当前版本为 Reflex 1.0.6，由 GitHub Actions 根据 `v1.0.6` 标签构建 Universal DMG（arm64 和 x86_64）和 SHA-256 校验文件。上一版本地 Universal DMG 仍位于 `dist/release/1.0.5/`，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple 芯片上的 Rosetta。
+- 1.0.7 通过 `v1.0.7` 标签触发 GitHub Actions，构建 [公开 Universal 预览版](https://github.com/JacianLiu/reflex/releases/tag/v1.0.7)（arm64 和 x86_64）及 SHA-256 校验文件。Intel 本地运行结果来自 Apple 芯片上的 Rosetta。
 - DJI 接收器固件差异、入仓和失联、双发射器、实际 HID 上报、Quartz 输入注入、OpenLess 联动、真实 Intel Mac、macOS 14 与 8 小时稳定性仍需真机验证。逐项状态以 [验收记录](acceptance.md) 为准。
 - 正式版签名、公证及真实更新源验证仍需维护者凭证。发布条件和流程见 [release.md](release.md)。
 

@@ -88,7 +88,7 @@ final class AppModel {
     private let hid = HIDMonitor()
     private let usb = USBDiscovery()
     private let audio = CoreAudioHardware()
-    @ObservationIgnored private lazy var router = AudioRouter(audio)
+    @ObservationIgnored private lazy var router = AudioRouter(audio, preferredInput: configuration.preferredInputUID)
     private let voices = VoiceSettings()
     private let gestures = GestureRecognizer()
     private let executor = ShortcutExecutor(output: KeySender())
@@ -128,7 +128,13 @@ final class AppModel {
         usb.onChange = { [weak self] in self?.updateReceivers($0) }
         gestures.onIncomplete = { Log.write("Incomplete HID gesture discarded") }
         diagnostics.onCaptureChanged = { [weak self] in self?.syncMonitoring() }
-        guard !smokeTest else { return }
+        router.wirelessInputs = Set(configuration.receiverAudio.values.map(\.wirelessUID))
+        if smokeTest {
+            router.refreshDevices(at: now)
+            routeStatus = router.status
+            audioInputs = router.devices
+            return
+        }
         hid.start()
         usb.start()
         startAudio()
@@ -185,6 +191,7 @@ final class AppModel {
                   saved.usagePage == source.usagePage && saved.usage == source.usage,
                   instances[saved.group] == [deviceID] else { continue }
             updated[index].source = source
+            updated[index].source.multiPressMS = saved.multiPressMS
         }
         if updated.contains(where: { $0.source.group == source.group }) {
             notice = "This button is already added. Use Add Gesture to add another rule."
@@ -238,6 +245,14 @@ final class AppModel {
         mappings = updated
     }
 
+    func setMultiPressWindow(_ milliseconds: Int?, for source: ButtonSource) {
+        var updated = mappings
+        for index in updated.indices where updated[index].source.group == source.group {
+            updated[index].source.multiPressMS = milliseconds
+        }
+        mappings = updated
+    }
+
     func matchingDevices(_ source: ButtonSource) -> [DevicePresentation] {
         let ids = instances[source.group] ?? []
         return devices.filter { ids.contains($0.id) }
@@ -269,6 +284,7 @@ final class AppModel {
             if mappings.contains(where: { $0.preset != nil }) { refreshLinked(force: false) }
         }
         if old.receiverAudio != configuration.receiverAudio {
+            router.wirelessInputs = Set(configuration.receiverAudio.values.map(\.wirelessUID))
             syncMonitoring()
             syncRoute()
         }
@@ -310,7 +326,11 @@ final class AppModel {
             if let group = rebindGroup {
                 rebindGroup = nil
                 var updated = mappings
-                for index in updated.indices where updated[index].source.group == group { updated[index].source = source }
+                for index in updated.indices where updated[index].source.group == group {
+                    var replacement = source
+                    replacement.multiPressMS = updated[index].source.multiPressMS
+                    updated[index].source = replacement
+                }
                 mappings = updated
             } else {
                 addLearnedButton(source, deviceID: event.deviceID)
@@ -327,10 +347,11 @@ final class AppModel {
         guard !rules.isEmpty || seized else { return }
         if !rules.isEmpty { refreshFocus() }
         let duration = event.source.supportsDuration ? rules.first?.source.duration ?? .paired : .shortPair
+        let window = configuration.multiPressWindow(for: rules.first?.source ?? event.source)
         func context() -> RuleContext {
             RuleContext(rules: voices.effectiveRules(rules, frontmost: frontmostID, latched: executor.latchedRules(for: event.key),
                                                    dictationFallback: configuration.dictationFallback), focus: executor.focus,
-                        duration: duration, window: configuration.pressWindow)
+                        duration: duration, window: Double(window) / 1000)
         }
         if wirelessSafety[event.deviceID]?.blocksMapping == true && !rules.isEmpty { return }
         let time = now
@@ -431,7 +452,7 @@ final class AppModel {
             Log.write("Core Audio input device inventory changed")
         }, onDefault: { [weak self] in
             guard let self, !self.sleeping && !self.stopped else { return }
-            self.router.observeDefault(at: self.now)
+            self.router.refreshDevices(at: self.now)
             self.publishRoute()
             self.schedule()
         }, onHeadphoneJack: { [weak self] connected in
@@ -451,8 +472,7 @@ final class AppModel {
         let confirmingPair = settings.automatic && (!old.automatic || old.wirelessUID != settings.wirelessUID
                                                       || old.fallbackUID != settings.fallbackUID)
         if confirmingPair {
-            guard !settings.wirelessUID.isEmpty, settings.wirelessUID != settings.fallbackUID,
-                  audioInputs.contains(where: { $0.uid == settings.fallbackUID }),
+            guard router.fallbackInput(for: settings) != nil,
                   audioInputs.contains(where: { $0.uid == settings.wirelessUID && $0.usb }) else {
                 notice = "Select and confirm a USB wireless input and a different fallback input."
                 return
@@ -481,9 +501,16 @@ final class AppModel {
         audioInputs.first { $0.uid == uid }?.name ?? (uid == nil || uid == "" ? "—" : languagePreference.selected("Unavailable"))
     }
 
+    func fallbackName(for settings: AudioSettings) -> String {
+        audioName(settings.fallbackUID.isEmpty ? router.fallbackInput(for: settings) : settings.fallbackUID)
+    }
+
     private func publishRoute() {
         if routeStatus != router.status { routeStatus = router.status }
         if audioInputs != router.devices { audioInputs = router.devices }
+        if configuration.preferredInputUID != router.preferredInput {
+            configuration.preferredInputUID = router.preferredInput
+        }
     }
 
     private func updateReceivers(_ found: [DJIReceiver]) {

@@ -17,7 +17,9 @@ git push origin v1.0.5
 
 默认使用 Apple 芯片运行器 `macos-15`。遇到运行器容量不足时，可以在手动打包的 **runner** 选项中选择 `macos-15-intel`。标签发布需要走相同的备用运行器时，把仓库的 Actions 变量 `REFLEX_RELEASE_RUNNER` 设置为 `macos-15-intel`。两种运行器均打出相同架构的 Universal DMG。 [GitHub 托管运行器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
 
-没有签名凭证时，标签自动发布带临时签名的 **预览版（Pre-release）**。配置以下仓库 Secrets 后，工作流签名和公证，再发布正式版本。提供了部分凭证时，任务会报错并保留当前已发布版本。
+没有签名凭证时，标签自动发布带临时签名的 **预览版（Pre-release）**。配置以下仓库 Secrets 后，工作流签名和公证，再发布正式版本。为正式版设置仓库 Actions 变量 `REFLEX_RELEASE_TEAM_ID`，填入 10 位 Apple Team ID。设置后，标签构建会拒绝临时签名及不同团队的签名。提供了部分凭证时，任务会报错并保留当前已发布版本。
+
+不购买 Apple Developer Program 也可以发布预览版。GitHub Actions 在自己的运行器上构建 DMG，你 Mac 钥匙串里的本地证书和私钥不会参与。下载者无需自建证书。若 Gatekeeper 拦截未公证的副本，确认来源和完整性后，可按 Apple 指引在允许的 Mac 上选择「仍要打开」，然后照常授予辅助功能和输入监控。换装另一份临时签名构建时，这些权限可能需要重新授权。 [Apple 安全打开 App 的说明](https://support.apple.com/102445)
 
 | Secret | 内容 |
 | --- | --- |
@@ -38,11 +40,43 @@ Run **Actions → macOS Release → Run workflow** to build the Universal instal
 
 The workflow defaults to the Apple silicon runner. If GitHub cannot assign one, choose `macos-15-intel` for a manual build or set the repository Actions variable `REFLEX_RELEASE_RUNNER` to `macos-15-intel` for tag builds. Both runners produce the same Universal architecture set and smoke-test the app on their native architecture.
 
-Tags with no signing credentials publish ad-hoc signed pre-releases. Configure the five Apple secrets listed above for signed, notarized releases. Add the optional `REFLEX_UPDATE_PRIVATE_KEY` secret to publish the signed update manifest. Keep using the same updater key for subsequent releases. The manifest is valid for 30 days. Renew it with the signing tool below if the same release needs to remain visible to the in-app updater.
+Tags with no signing credentials publish ad-hoc signed pre-releases. Configure the five Apple secrets listed above for signed, notarized releases. Set the repository Actions variable `REFLEX_RELEASE_TEAM_ID` to your 10-character Apple Team ID to reject ad-hoc signatures and releases signed by another team. Add the optional `REFLEX_UPDATE_PRIVATE_KEY` secret to publish the signed update manifest. Keep using the same updater key for subsequent releases. The manifest is valid for 30 days. Renew it with the signing tool below if the same release needs to remain visible to the in-app updater.
+
+GitHub Actions builds previews on its own runner without using your local Keychain identity. Downloaders can install a preview without creating a certificate. If Gatekeeper blocks the preview, users who have verified its source and integrity may be able to choose **Open Anyway**. Accessibility and Input Monitoring may need to be granted again after replacing the app with a different ad-hoc build. [Apple’s guidance on opening apps](https://support.apple.com/102445)
 
 ## Local build
 
 Build with a macOS 14+ SDK, Swift 6, Rust/Cargo and Python 3. `ARCHS="arm64 x86_64" ./build.sh` uses both Rust targets `aarch64-apple-darwin` and `x86_64-apple-darwin`. For a local build without an identity the app and Helper are ad-hoc signed. The DMG packages the app and the Applications link. The optional Finder layout uses `DMG_FINDER_LAYOUT=1` and macOS Finder automation permissions. The optional background shows Chinese installation instructions by default. Set DMG_LANGUAGE=en to produce an English background.
+
+## 升级时保留权限
+
+macOS 会用应用签名中的指定要求识别已有权限记录。临时签名的要求绑定到当次构建，因此不同构建可能需要重授权。跨版本保留权限时，固定应用标识 `io.outblock.vibekey`，并保持两版的签名要求兼容。公开分发使用同一 Apple Team 的 Developer ID Application 签名及公证版。公证负责分发验证。 [Apple 签名要求说明](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
+
+仅本机自用时，可在 **钥匙串访问 → 证书助理 → 创建证书** 建立专用证书，例如 `Reflex Local Signing`。身份类型选自签名根证书，证书类型选代码签名。用 `security find-identity -v -p codesigning` 确认这份身份可用。若钥匙串提示自签名证书不受信任，只为你自己创建的这张证书设置代码签名信任。以后重用同一证书和私钥。 [Apple 本地签名说明](https://developer.apple.com/library/archive/documentation/Security/Conceptual/CodeSigningGuide/Procedures/Procedures.html) · [钥匙串信任设置](https://support.apple.com/guide/keychain-access/kyca11871/mac)
+
+首次从旧的临时签名切到上述证书时，使用 `--allow-signing-change` 明确确认迁移。以后删去该选项，升级前会自动比较两版的签名要求。只打包给自己用时，可在构建后运行 `SIGN_IDENTITY=- scripts/make-dmg.sh`。它保留 DMG 内 App 的本地签名。
+
+```bash
+REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='Reflex Local Signing' \
+  ./build.sh --install --allow-signing-change
+```
+
+以后在这台 Mac 上更新时，继续安装用同一证书签名的本机构建。直接用 GitHub 的临时签名 DMG 覆盖会再次变更签名身份。
+
+切换签名后，如果系统设置还显示旧授权，退出 Reflex 后只清理这两条记录，再打开 `/Applications/Reflex.app` 授权一次。两条命令也可用系统设置里的「移除」操作代替。 [Apple 重置权限说明](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)
+
+```bash
+tccutil reset Accessibility io.outblock.vibekey
+tccutil reset ListenEvent io.outblock.vibekey
+```
+
+## Keep macOS permissions across upgrades
+
+macOS uses the app’s designated code requirement to identify existing privacy grants. Ad-hoc requirements are tied to one build. For public upgrades, keep `io.outblock.vibekey` and ship notarized builds signed with Developer ID Application from the same Apple Team. For builds used only on your own Mac, reuse a dedicated code signing identity and pass `REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='<identity>'` to `build.sh`. [Apple’s code signing requirements](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
+
+The first migration to a different signer needs a fresh approval. With `build.sh --install --allow-signing-change`, you explicitly accept that one migration. Later installs omit the flag and check that the two apps satisfy each other’s signing requirements. If stale entries remain, the two `tccutil` commands above reset Accessibility and Input Monitoring just for Reflex so you can grant them to the installed build. [Apple’s privacy reset instructions](https://developer.apple.com/documentation/xcode/resetting-access-to-protected-resources-in-macos)
+
+Continue installing builds signed by the same local certificate on this Mac. Replacing a locally signed build with the GitHub preview changes the signing identity again.
 
 ## Maintainer release
 

@@ -11,6 +11,7 @@ struct ButtonSource: Codable, Hashable {
 
     var device: HIDIdentity?
     var duration: ButtonDuration?
+    var multiPressMS: Int?
 
     var supportsDuration: Bool { !isDJI && (duration ?? .paired) == .paired }
     var isDJI: Bool {

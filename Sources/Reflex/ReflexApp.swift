@@ -50,12 +50,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if ProcessInfo.processInfo.arguments.contains("--smoke-test") {
             guard Bundle.main.url(forAuxiliaryExecutable: "dji-link-monitor") != nil,
                   AppLanguage.simplifiedChinese("Mappings") == "按键映射",
-                  AppLanguage.english("Mappings") == "Mappings" else { exit(1) }
+                  AppLanguage.english("Mappings") == "Mappings",
+                  AppLanguage.simplifiedChinese(SettingsPane.microphone.label) == "麦克风",
+                  AppLanguage.english(SettingsPane.microphone.label) == "Microphone" else { exit(1) }
+            showWindow()
             showSettings()
             guard let settingsWindow, settingsWindow.toolbar != nil,
                   let tabs = settingsWindow.contentViewController as? NSTabViewController,
-                  tabs.tabViewItems.count == SettingsPane.allCases.count else { exit(1) }
-            showWindow()
+                  tabs.tabViewItems.count == SettingsPane.allCases.count,
+                  let microphoneIndex = SettingsPane.allCases.firstIndex(of: .microphone) else { exit(1) }
+            tabs.selectedTabViewItemIndex = microphoneIndex
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { NSApp.terminate(nil) }
         }
     }

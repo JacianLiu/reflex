@@ -188,7 +188,7 @@ struct RouteStatus: Equatable {
     var manual = false
 }
 
-/// Routes a single explicitly selected receiver/fallback pair.
+/// Changes the default input for one receiver and remembers the user's other input.
 final class AudioRouter {
     private let audio: AudioHardware
     private(set) var devices: [AudioInput] = []
@@ -198,6 +198,11 @@ final class AudioRouter {
     private var availability: Availability = .unknown
     private var confirmed = false
     private var lastTrusted: Availability?
+    private(set) var preferredInput: String?
+    var wirelessInputs: Set<String> = []
+    private var lastObservedInput: String?
+    private var inventoried = false
+    private var newlyAttached: [String: Double] = [:]
     private var previousInput: String?
     private var owned: String?
     private var expected: (uid: String, prior: String?, until: Double)?
@@ -205,18 +210,31 @@ final class AudioRouter {
     private var attempts = 0
     var nextDeadline: Double? { [planned?.due, expected?.until].compactMap { $0 }.min() }
 
-    init(_ audio: AudioHardware) { self.audio = audio }
+    init(_ audio: AudioHardware, preferredInput: String? = nil) {
+        self.audio = audio
+        self.preferredInput = preferredInput
+    }
 
     func refreshDevices(at time: Double) {
+        let priorUIDs = Set(devices.map(\.uid))
         devices = audio.inputs()
+        newlyAttached = newlyAttached.filter { time < $0.value && eligible($0.key) }
+        if inventoried {
+            // Core Audio's inventory and default-input notifications can arrive in either order.
+            for device in devices where !priorUIDs.contains(device.uid) {
+                newlyAttached[device.uid] = time + 1
+            }
+        }
+        inventoried = true
         observeDefault(at: time)
         evaluate(at: time)
     }
 
     func observeDefault(at time: Double) {
         let current = audio.defaultInput()
-        let prior = status.current
+        let prior = lastObservedInput
         status.current = current
+        if current == nil || current.map(eligible) == true { lastObservedInput = current }
         if let expected {
             if current == expected.uid { self.expected = nil; return }
             if time < expected.until && current == expected.prior { return }
@@ -228,13 +246,18 @@ final class AudioRouter {
                 return
             }
         }
-        guard current != prior, settings.automatic, confirmed, let current, current != owned else { return }
-        // If the previous input disappeared, Core Audio may have selected an
-        // available device on its own. Keep the planned hardware fallback.
-        if let prior, !devices.contains(where: { $0.uid == prior }) {
+        guard let current, current != prior, current != owned, eligible(current) else { return }
+        let priorDisappeared = prior.map { !eligible($0) } == true
+        let wasJustAttached = newlyAttached.removeValue(forKey: current).map { time < $0 } == true
+        if priorDisappeared || wasJustAttached {
             owned = nil
+            if priorDisappeared { status.manual = false }
             return
         }
+        if isNonDJIInput(current, wireless: settings.wirelessUID), prior != nil || preferredInput == nil {
+            preferredInput = current
+        }
+        guard settings.automatic, confirmed, prior != nil else { return }
         owned = nil
         previousInput = nil
         cancelPlan()
@@ -269,11 +292,23 @@ final class AudioRouter {
 
     private func eligible(_ uid: String) -> Bool { !uid.isEmpty && devices.contains { $0.uid == uid } }
 
+    private func isNonDJIInput(_ uid: String, wireless: String) -> Bool {
+        uid != wireless && !wirelessInputs.contains(uid) && devices.contains { $0.uid == uid && !$0.wirelessCandidate }
+    }
+
+    func fallbackInput(for policy: AudioSettings) -> String? {
+        if !policy.fallbackUID.isEmpty {
+            return policy.fallbackUID != policy.wirelessUID && eligible(policy.fallbackUID) ? policy.fallbackUID : nil
+        }
+        if let preferredInput, isNonDJIInput(preferredInput, wireless: policy.wirelessUID) { return preferredInput }
+        return devices.first { $0.builtIn && $0.uid != policy.wirelessUID }?.uid
+    }
+
     private func evaluate(at time: Double) {
         guard settings.automatic && settings.monitoring, receiver != nil else { return }
         guard !status.manual else { return }
-        guard !settings.wirelessUID.isEmpty, settings.wirelessUID != settings.fallbackUID,
-              eligible(settings.fallbackUID) else {
+        guard !settings.wirelessUID.isEmpty else { return }
+        guard let fallback = fallbackInput(for: settings) else {
             cancelPlan()
             status.reason = "Choose valid wireless and fallback inputs."
             status.error = "The selected fallback input is unavailable or matches the wireless input."
@@ -288,7 +323,7 @@ final class AudioRouter {
             reason = "A transmitter is available."
         case .unavailable, .absent:
             guard confirmed else { return }
-            target = settings.fallbackUID
+            target = fallback
             reason = availability == .absent ? "Receiver removed." : "No transmitter is available."
         case .unknown:
             guard owned == settings.wirelessUID, status.current == owned else {
@@ -296,7 +331,7 @@ final class AudioRouter {
                 status.reason = "Waiting for trustworthy DJI status."
                 return
             }
-            target = settings.fallbackUID
+            target = fallback
             reason = "Receiver status unavailable. Returning to the fallback input."
         }
         status.target = target
@@ -315,7 +350,9 @@ final class AudioRouter {
         guard !status.manual, eligible(planned.uid), status.current != planned.uid, status.target == planned.uid else { return }
         do {
             attempts += 1
-            if previousInput == nil { previousInput = status.current }
+            if previousInput == nil, let preferredInput, isNonDJIInput(preferredInput, wireless: settings.wirelessUID) {
+                previousInput = preferredInput
+            }
             try audio.setDefaultInput(planned.uid)
             owned = planned.uid
             expected = (planned.uid, status.current, time + 1)

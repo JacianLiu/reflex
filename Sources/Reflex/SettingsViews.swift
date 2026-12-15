@@ -19,6 +19,9 @@ struct GeneralSettings: View {
             VStack(alignment: .leading) {
                 Stepper(language("Multi-press window: \(model.configuration.multiPressMS) ms"),
                         value: $model.configuration.multiPressMS, in: 150...800, step: 10)
+                Text(language("A single press waits for this window if the same button also has an active double- or triple-press rule."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Stepper(language(model.configuration.toggleLimitSeconds == 0 ? "Toggle time limit: Off" :
                             "Toggle time limit: \(model.configuration.toggleLimitSeconds) s"),
                         value: $model.configuration.toggleLimitSeconds, in: 0...3600, step: 15)
@@ -122,17 +125,21 @@ private struct ReceiverCard: View {
                     Button(language("Enable Automatic Switching")) { setting(\.automatic).wrappedValue = true }
                     Button(language("Cancel"), role: .cancel) {}
                 } message: {
-                    Text(language("Wireless: \(model.audioName(settings.wirelessUID)). Fallback: \(model.audioName(settings.fallbackUID))."))
+                    Text(language("Wireless: \(model.audioName(settings.wirelessUID)). Fallback: \(model.fallbackName(for: settings))."))
                 }
                 inputPicker(language("Wireless input"), binding: setting(\.wirelessUID),
                             choices: model.audioInputs.filter(\.usb))
                 inputPicker(language("Fallback input"), binding: setting(\.fallbackUID),
-                            choices: model.audioInputs.filter { $0.uid != settings.wirelessUID })
+                            choices: model.audioInputs.filter { $0.uid != settings.wirelessUID },
+                            emptyChoice: "Last selected input")
+                if settings.fallbackUID.isEmpty {
+                    LabeledContent(language("Current fallback"), value: model.fallbackName(for: settings))
+                    Text(language("Uses the built-in microphone if the last selected input is unavailable."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 if let suggested = model.suggestedWireless(receiver), settings.wirelessUID.isEmpty {
                     Button(language("Use \(model.audioName(suggested)) as wireless input")) { setting(\.wirelessUID).wrappedValue = suggested }
-                }
-                if settings.fallbackUID.isEmpty, let builtIn = model.audioInputs.first(where: \.builtIn) {
-                    Button(language("Use \(builtIn.name) as fallback")) { setting(\.fallbackUID).wrappedValue = builtIn.uid }
                 }
                 Toggle(language("Restore previous input when automatic switching stops"), isOn: setting(\.restoreOnStop))
                 LabeledContent(language("System default input"), value: model.audioName(model.routeStatus.current))
@@ -162,9 +169,10 @@ private struct ReceiverCard: View {
         )
     }
 
-    private func inputPicker(_ title: String, binding: Binding<String>, choices: [AudioInput]) -> some View {
+    private func inputPicker(_ title: String, binding: Binding<String>, choices: [AudioInput],
+                             emptyChoice: AppText = "Select Input…") -> some View {
         Picker(title, selection: binding) {
-            Text(language("Select Input…")).tag("")
+            Text(language(emptyChoice)).tag("")
             if !binding.wrappedValue.isEmpty && !choices.contains(where: { $0.uid == binding.wrappedValue }) {
                 Text(language("Previously selected input (unavailable)")).tag(binding.wrappedValue)
             }
@@ -256,13 +264,32 @@ struct DiagnosticsView: View {
     }
 }
 
+private struct MicrophoneStatusView: View {
+    @Environment(\.reflexLanguage) private var language
+    let model: AppModel
+
+    var body: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 8) {
+                LabeledContent(language("System default input"),
+                               value: model.routeStatus.current.map { model.audioName($0) } ?? language("No default input"))
+                Text(language("An app with its own microphone selection may use a different input."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 enum SettingsPane: CaseIterable {
-    case general, devices, diagnostics
+    case general, devices, microphone, diagnostics
 
     var label: AppText {
         switch self {
         case .general: "General"
         case .devices: "Devices"
+        case .microphone: "Microphone"
         case .diagnostics: "Diagnostics"
         }
     }
@@ -270,7 +297,8 @@ enum SettingsPane: CaseIterable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
-        case .devices: "mic"
+        case .devices: "headphones"
+        case .microphone: "mic"
         case .diagnostics: "stethoscope"
         }
     }
@@ -305,6 +333,7 @@ struct SettingsPaneView: View {
                         }
                     }
                     if model.hasReceiverSettings { AudioSettingsView(model: model) }
+                case .microphone: MicrophoneStatusView(model: model)
                 case .diagnostics: DiagnosticsView(model: model)
                 }
             }

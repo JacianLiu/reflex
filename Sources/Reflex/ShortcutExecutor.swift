@@ -11,7 +11,7 @@ final class ShortcutExecutor {
         let button: LiveButton
         let rule: ActiveRule
         let focus: UInt64
-        let shortcut: Shortcut
+        let keys: [UInt16]
         let persistent: Bool
         let expires: Double?
     }
@@ -26,7 +26,7 @@ final class ShortcutExecutor {
     private let output: ShortcutOutput
     private var held: [UUID: Held] = [:]
     private var emitted: [UInt16: Shortcut] = [:]
-    private var pendingReleases: [UInt16: Shortcut] = [:]
+    private var pendingReleases: [Shortcut] = []
     private var deferred: [Deferred] = []
     var focus: UInt64 = 0 {
         didSet { deferred.removeAll { $0.focus != focus } }
@@ -66,10 +66,21 @@ final class ShortcutExecutor {
         recoverReleases()
         let shortcut = event.rule.shortcut
         let code = shortcut.keyCode
-        let alreadyHeld = held.values.contains { $0.shortcut.keyCode == code }
-        held[UUID()] = Held(button: event.button, rule: event.rule, focus: event.focus, shortcut: shortcut,
+        let ownedKeys = Set(held.values.flatMap(\.keys))
+        let primaryAvailable = !ownedKeys.contains(code) && !output.physicalKeyIsDown(code)
+        // A side-aware listener needs actual modifier edges before the main key event.
+        let sides = Set(shortcut.modifierSides ?? []).sorted().filter { side in
+            guard side != code, let flag = modifierKeyFlag[side], shortcut.flags.contains(flag) else { return false }
+            return primaryAvailable || ownedKeys.contains(side)
+        }
+        held[UUID()] = Held(button: event.button, rule: event.rule, focus: event.focus, keys: sides + [code],
                             persistent: persistent, expires: expires)
-        if !alreadyHeld && !output.physicalKeyIsDown(code) {
+        for side in sides where !ownedKeys.contains(side) && !output.physicalKeyIsDown(side) {
+            let modifier = Shortcut(keyCode: side, modifiers: 0)
+            emitted[side] = modifier
+            output.send(modifier, pressed: true, heldModifiers: heldModifierCodes)
+        }
+        if primaryAvailable {
             emitted[code] = shortcut
             output.send(shortcut, pressed: true, heldModifiers: heldModifierCodes)
         }
@@ -92,11 +103,10 @@ final class ShortcutExecutor {
     @discardableResult
     private func release(_ owner: UUID) -> Held? {
         guard let entry = held.removeValue(forKey: owner) else { return nil }
-        let code = entry.shortcut.keyCode
-        if !held.values.contains(where: { $0.shortcut.keyCode == code }),
-           let original = emitted.removeValue(forKey: code) {
+        for code in entry.keys.reversed() where !held.values.contains(where: { $0.keys.contains(code) }) {
+            guard let original = emitted.removeValue(forKey: code) else { continue }
             if !output.available {
-                pendingReleases[code] = original
+                pendingReleases.append(original)
             } else if !output.physicalKeyIsDown(code) {
                 output.send(original, pressed: false, heldModifiers: heldModifierCodes)
             }
@@ -106,7 +116,7 @@ final class ShortcutExecutor {
 
     func recoverReleases() {
         guard output.available else { return }
-        for (code, shortcut) in pendingReleases where !output.physicalKeyIsDown(code) {
+        for shortcut in pendingReleases where !output.physicalKeyIsDown(shortcut.keyCode) {
             output.send(shortcut, pressed: false, heldModifiers: heldModifierCodes)
         }
         pendingReleases.removeAll()

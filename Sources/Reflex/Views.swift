@@ -400,8 +400,19 @@ private struct RuleDetails: View {
                         }
                         .help(language("Choose individual pulses only when the hardware sends no release report."))
                     }
-                    if mapping.gesture == .double || mapping.gesture == .triple {
-                        Text(language("Multi-press rules wait up to \(model.configuration.multiPressMS) ms. Hardware must report each short press."))
+                    if Gesture.clicks.contains(mapping.gesture) {
+                        let presets = [150, 200, 250, 300, 420, 600, 800]
+                        let choices = Set(presets + [source.multiPressMS].compactMap { $0 }).sorted()
+                        Picker(language("Multi-press window for this button"), selection: Binding(
+                            get: { mapping.source.multiPressMS ?? 0 },
+                            set: { model.setMultiPressWindow($0 == 0 ? nil : $0, for: source) }
+                        )) {
+                            Text(language("Use general setting (\(model.configuration.multiPressMS) ms)")).tag(0)
+                            ForEach(choices, id: \.self) { ms in
+                                Text(language("\(ms) ms")).tag(ms)
+                            }
+                        }
+                        Text(language("A shorter window reduces the single-press wait and requires faster successive presses."))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     Divider()

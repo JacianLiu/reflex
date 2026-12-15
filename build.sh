@@ -2,8 +2,9 @@
 # Compile, sign and package the native macOS app and its read-only USB helper.
 set -euo pipefail
 cd "$(dirname "$0")"
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--install" ) ]]; then
-  echo "Usage: $0 [--install]" >&2
+if [[ $# -gt 2 || ( $# -gt 0 && "$1" != "--install" ) ||
+      ( $# -eq 2 && "$2" != "--allow-signing-change" ) ]]; then
+  echo "Usage: $0 [--install [--allow-signing-change]]" >&2
   exit 2
 fi
 SWIFT_BIN="${SWIFT_BIN:-swift}"
@@ -72,6 +73,13 @@ signer="${signer:-$(identity 'Apple Development')}"
 signer="${signer:--}"
 timestamp="--timestamp"
 if [[ "$signer" == "-" ]]; then timestamp="--timestamp=none"; fi
+if [[ "${REFLEX_LOCAL_SIGNING:-0}" == 1 ]]; then
+  [[ -n "${SIGN_IDENTITY:-}" && "$SIGN_IDENTITY" != "-" ]] || {
+    echo 'Local signing requires an explicit certificate in SIGN_IDENTITY.' >&2
+    exit 2
+  }
+  timestamp="--timestamp=none"
+fi
 codesign --force --options runtime "$timestamp" --sign "$signer" "$app/Contents/MacOS/dji-link-monitor"
 codesign --force --options runtime "$timestamp" --sign "$signer" "$app"
 codesign --verify --deep --strict "$app"
@@ -80,11 +88,32 @@ mv "$app" dist/Reflex.app
 echo "Built dist/Reflex.app ($arches)"
 
 if [[ "${1:-}" == "--install" ]]; then
-  pkill -x Reflex || true
   dest=/Applications/Reflex.app
+  if [[ -e "$dest" ]]; then
+    installed_id=$(plutil -extract CFBundleIdentifier raw "$dest/Contents/Info.plist")
+    candidate_id=$(plutil -extract CFBundleIdentifier raw dist/Reflex.app/Contents/Info.plist)
+    [[ "$installed_id" == "$candidate_id" ]] || {
+      echo 'The installed app has a different bundle identifier.' >&2
+      exit 1
+    }
+    if [[ "${2:-}" != "--allow-signing-change" ]] &&
+       ! bash scripts/check-upgrade-identity.sh "$dest" dist/Reflex.app; then
+      echo 'Kept the installed app. Use the same signer, or pass --allow-signing-change for a deliberate migration.' >&2
+      exit 1
+    fi
+  fi
   install_stage=$(mktemp -d /Applications/.reflex-install.XXXXXX)
   trap 'rm -rf "$stage" "$install_stage"' EXIT
   ditto dist/Reflex.app "$install_stage/Reflex.app"
+  pkill -U "$UID" -x Reflex || true
+  for attempt in {1..50}; do
+    if ! pgrep -U "$UID" -x Reflex >/dev/null; then break; fi
+    sleep 0.1
+  done
+  if pgrep -U "$UID" -x Reflex >/dev/null; then
+    echo 'Reflex is still running. Kept the installed app.' >&2
+    exit 1
+  fi
   if [[ -e "$dest" ]]; then mv "$dest" "$install_stage/Previous.app"; fi
   if ! mv "$install_stage/Reflex.app" "$dest"; then
     if [[ -e "$install_stage/Previous.app" ]]; then mv "$install_stage/Previous.app" "$dest"; fi

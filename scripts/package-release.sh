@@ -14,6 +14,11 @@ number='(0|[1-9][0-9]{0,5})'
 export REFLEX_VERSION="$version" REFLEX_BUILD_NUMBER="$build_number"
 export ARCHS="arm64 x86_64"
 export SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+expected_team="${REFLEX_RELEASE_TEAM_ID:-}"
+if [[ -n "$expected_team" && ( ! "$expected_team" =~ ^[A-Z0-9]{10}$ || "$SIGN_IDENTITY" == "-" ) ]]; then
+  echo 'A pinned release team requires a 10-character Apple Team ID and Developer ID signing.' >&2
+  exit 2
+fi
 swift="${SWIFT_BIN:-swift}"
 filename="Reflex-${version}-macOS-universal.dmg"
 release_dir="dist/release/$version"
@@ -31,6 +36,13 @@ if [[ -n "$update_key" ]]; then
 fi
 
 ./build.sh
+if [[ -n "$expected_team" ]]; then
+  app_team=$(codesign --display --verbose=4 dist/Reflex.app 2>&1 | sed -n 's/^TeamIdentifier=//p')
+  if [[ "$app_team" != "$expected_team" ]]; then
+    echo 'The Reflex app signature does not use the pinned Apple Team ID.' >&2
+    exit 1
+  fi
+fi
 scripts/make-dmg.sh
 
 image="dist/Reflex.dmg"

@@ -9,16 +9,21 @@ struct AudioSettings: Codable, Equatable {
 }
 
 struct Configuration: Codable, Equatable {
+    static let defaultMultiPressMS = 200
+
     var schemaVersion = 2
     var mappings: [Mapping] = []
     var enabled = true
-    var multiPressMS = 420
+    var multiPressMS = Self.defaultMultiPressMS
     var toggleLimitSeconds = 0
     var dictationFallback = false
     var receiverAudio: [String: AudioSettings] = [:]
     var automaticUpdateChecks = false
+    var preferredInputUID: String?
 
-    var pressWindow: Double { Double(min(800, max(150, multiPressMS))) / 1000 }
+    func multiPressWindow(for source: ButtonSource) -> Int {
+        min(800, max(150, source.multiPressMS ?? multiPressMS))
+    }
 }
 
 final class ConfigurationStore {

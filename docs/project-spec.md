@@ -210,9 +210,13 @@
 - 真机结果：安装新版后，SIMGOT 播放键连续按下每次都能触发 OpenLess。启动日志只打开一个 HID 接口，NIZ 键盘未被打开。
 - 旧版和排查用的模拟按键留下了异常状态，Shift 无法切换微信输入法中英文。退出 Reflex、OpenLess 及重启输入法都无效，系统修饰键状态和 Shift 事件均正常。重启 Mac 后恢复。
 
+> 打标签升版
+
+- 版本升到 1.0.6（构建号 7），推送 `v1.0.6` 标签，由 GitHub Actions 构建 Universal DMG 并发布。 [发布文档](release.md#github-actions-发版)
+
 ## 当前交付状态与待验证事项
 
-- 当前本地交付为 Reflex 1.0.5，App 位于 `dist/Reflex.app`，带 SHA-256 校验文件的 Universal DMG 位于 `dist/release/1.0.5/`。构建支持 arm64 和 x86_64，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple 芯片上的 Rosetta。
+- 当前版本为 Reflex 1.0.6，由 GitHub Actions 根据 `v1.0.6` 标签构建 Universal DMG（arm64 和 x86_64）和 SHA-256 校验文件。上一版本地 Universal DMG 仍位于 `dist/release/1.0.5/`，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple 芯片上的 Rosetta。
 - DJI 接收器固件差异、入仓和失联、双发射器、实际 HID 上报、Quartz 输入注入、OpenLess 联动、真实 Intel Mac、macOS 14 与 8 小时稳定性仍需真机验证。逐项状态以 [验收记录](acceptance.md) 为准。
 - 正式版签名、公证及真实更新源验证仍需维护者凭证。发布条件和流程见 [release.md](release.md)。
 

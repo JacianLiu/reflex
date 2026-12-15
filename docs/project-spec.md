@@ -16,6 +16,7 @@
 | 语言 | 软件及内部界面默认简体中文。支持中英文即时切换，重启后记住语言选择。README 根入口为中文，中文与英文文档页首互链。macOS 系统自带的权限页面按系统语言显示。 |
 | 视觉与交互 | 原版 VibeKey 的紧凑原生主窗口是项目参考。主窗口以按键学习、快捷键录制和手势管理为主。语言、DJI 音频及诊断位于原生设置窗口，高级规则设置从对应映射卡打开。 |
 | 后续设计 | 所有 Reflex 界面改动遵循用户指定的 [Apple Design Skill](https://github.com/dickwu/apple-design-skill/blob/244c4464ceac61de5aedbf5e406fe4734bade999/SKILL.md)。动手前阅读与 macOS 组件对应的参考文档。设计执行摘要见 [AGENTS.md](../AGENTS.md)。 |
+| 应用图标 | 用简洁的几何造型表达物理输入触发系统动作，兼顾小尺寸辨识度。先看预览，经用户确认后再替换应用资源。 |
 | 记录 | 持续记录项目相关沟通，包括需求变更、用户反馈、设计决定、已完成的验证和剩余问题。对话中的新约定需要写回项目文件。 |
 
 ## 沟通记录
@@ -169,9 +170,31 @@
 - 首次云端试打包因 GitHub 未能分配 Apple 芯片运行器而在执行任何步骤前取消。保留 Apple 芯片运行器为默认，增加 Intel 备用运行器。两者都构建同一份 Universal 架构安装包。 [首次 Actions 记录](https://github.com/JacianLiu/reflex/actions/runs/49127601054)
 - Apple 芯片运行器重试成功。下载云端生成的 DMG 后，已核对 SHA-256、嵌套签名、两个架构和 macOS 14.0 部署目标，并从镜像在 Apple 芯片原生和 Rosetta 下试启动。 [成功运行](https://github.com/JacianLiu/reflex/actions/runs/49127601054/attempts/2)
 
+### 13. 简化应用标志并确认菜单栏行为
+
+> 重新设计一个logo，简单点；当前代码有状态栏常驻图标吗？
+
+- 当时的本地简化稿采用深靛蓝圆角底和白色几何 R。已检查 16 和 32 像素的辨识度，后续设计见第 14 节。
+- 菜单栏图标默认关闭，可在主窗口底部启用「在菜单栏显示」。图标在应用运行期间可用，关闭窗口后仍保留。菜单提供暂停按键映射、查看 DJI 状态和打开设置。
+
+### 14. 应用图标预览与改稿
+
+> 为 macOS 系统级效率工具 Reflex 设计一个极简、精密、现代的应用图标。以抽象的字母 R 为核心，将字母结构与神经反射信号、瞬时脉冲折线自然融合，表达从外部物理输入到系统动作的快速响应。采用深石墨黑圆角底板、银白色几何主体，以及少量青绿色信号点缀。整体具有克制的工业设计美感和轻微的金属质感。不使用麦克风、键盘等具象硬件，不使用卡通形象。强调品牌辨识度、视觉平衡和小尺寸可读性。
+>
+> 按照这个思路设计一个我在看看，先让我看看，我确认之后才替换
+
+> 一点不高级，甚至很丑。你重新设计一版我看看，按照你的思路和apple design的约定
+
+- 首稿以金属质感和闪电形斜笔表达脉冲，用户否定了该方向。改稿用哑光石墨底和开放式银白色 R，让转折处的一段青绿色表现信号经过。已检查 16、32、64 像素的图像预览，16 像素主要依靠银白轮廓识别。 [Apple 应用图标指南](https://developer.apple.com/design/human-interface-guidelines/app-icons)
+
+> 这版可以，就用这个，替换之后打包推送到远端。
+
+- Reflex 1.0.5 采用已确认的预览原图。运行 `swift scripts/make-icon.swift`，从 [原图](../Resources/icon-art.png) 生成应用图标和 [PNG 预览](icon.png)。
+- 本地通过 34 项 Swift 测试和 34 项 Rust 测试。挂载 Universal DMG 后核对了应用图标、版本、嵌套签名和两个二进制的架构，并在 Apple 芯片原生模式与 Rosetta 下试启动。
+
 ## 当前交付状态与待验证事项
 
-- 当前本地交付为 Reflex 1.0.4，App 与 DMG 位于 `dist/`。构建支持 arm64 和 x86_64，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple Silicon 上的 Rosetta。
+- 当前本地交付为 Reflex 1.0.5，App 位于 `dist/Reflex.app`，带 SHA-256 校验文件的 Universal DMG 位于 `dist/release/1.0.5/`。构建支持 arm64 和 x86_64，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple 芯片上的 Rosetta。
 - DJI 接收器固件差异、入仓和失联、双发射器、实际 HID 上报、Quartz 输入注入、OpenLess 联动、真实 Intel Mac、macOS 14 与 8 小时稳定性仍需真机验证。逐项状态以 [验收记录](acceptance.md) 为准。
 - 公开发布、公证以及真实更新源验证仍需维护者凭证。发布条件和流程见 [release.md](release.md)。
 

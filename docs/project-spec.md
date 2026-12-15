@@ -191,12 +191,13 @@
 
 - Reflex 1.0.5 采用已确认的预览原图。运行 `swift scripts/make-icon.swift`，从 [原图](../Resources/icon-art.png) 生成应用图标和 [PNG 预览](icon.png)。
 - 本地通过 34 项 Swift 测试和 34 项 Rust 测试。挂载 Universal DMG 后核对了应用图标、版本、嵌套签名和两个二进制的架构，并在 Apple 芯片原生模式与 Rosetta 下试启动。
+- 本机 SSH 签名等待 1Password 批准，发版提交改由 GitHub 签名。推送 `v1.0.5` 标签后，将已验证的本地 DMG 和 SHA-256 校验文件上传为预览版。已重新下载并核对校验值和原包一致。 [GitHub Release](https://github.com/JacianLiu/reflex/releases/tag/v1.0.5)
 
 ## 当前交付状态与待验证事项
 
 - 当前本地交付为 Reflex 1.0.5，App 位于 `dist/Reflex.app`，带 SHA-256 校验文件的 Universal DMG 位于 `dist/release/1.0.5/`。构建支持 arm64 和 x86_64，使用本地 ad-hoc 签名。此处的 Intel 运行结果来自 Apple 芯片上的 Rosetta。
 - DJI 接收器固件差异、入仓和失联、双发射器、实际 HID 上报、Quartz 输入注入、OpenLess 联动、真实 Intel Mac、macOS 14 与 8 小时稳定性仍需真机验证。逐项状态以 [验收记录](acceptance.md) 为准。
-- 公开发布、公证以及真实更新源验证仍需维护者凭证。发布条件和流程见 [release.md](release.md)。
+- 正式版签名、公证及真实更新源验证仍需维护者凭证。发布条件和流程见 [release.md](release.md)。
 
 ## 项目资料索引
 

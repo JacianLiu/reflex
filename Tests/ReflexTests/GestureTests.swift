@@ -214,6 +214,127 @@ func discardClicks() {
     #expect(edge(false, 3).isEmpty)
 }
 
+@Test("Multi-press limits accept 10 ms globally and per button without changing the default")
+func minimumMultiPressConfiguration() throws {
+    var config = Configuration()
+    var button = source()
+    #expect(config.multiPressMS == 200)
+    #expect(Configuration.multiPressRange == 10...800)
+    #expect(Configuration.multiPressPresets.first == 10)
+    #expect(Configuration.multiPressPresets.allSatisfy { Configuration.multiPressRange.contains($0) })
+    for (value, expected) in [(-1, 10), (0, 10), (9, 10), (10, 10), (20, 20), (50, 50),
+                              (150, 150), (200, 200), (800, 800), (801, 800)] {
+        config.multiPressMS = value
+        #expect(config.multiPressWindow(for: button) == expected)
+        button.multiPressMS = value
+        config.multiPressMS = 420
+        #expect(config.multiPressWindow(for: button) == expected)
+        button.multiPressMS = nil
+    }
+    config.multiPressMS = 10
+    button.multiPressMS = 20
+    config.mappings = [Mapping(source: button)]
+    let restored = try JSONDecoder().decode(Configuration.self, from: JSONEncoder().encode(config))
+    #expect(restored == config)
+    #expect(restored.multiPressWindow(for: source()) == 10)
+    #expect(restored.multiPressWindow(for: restored.mappings[0].source) == 20)
+}
+
+@Test("The 10 ms override updates every gesture on its button and can return to the general setting")
+@MainActor
+func minimumMultiPressOverride() {
+    let model = AppModel(smokeTest: true)
+    defer { model.stop() }
+    let button = source()
+    let other = source(instance: "other")
+    model.addLearnedButton(button, deviceID: 10)
+    model.addGesture(.double, to: button)
+    model.addLearnedButton(other, deviceID: 11)
+    model.setMultiPressWindow(10, for: button)
+    #expect(model.mappings.filter { $0.source.group == button.group }.map(\.source.multiPressMS) == [10, 10])
+    #expect(model.mappings.last?.source.multiPressMS == nil)
+    #expect(model.configuration.multiPressWindow(for: model.mappings[0].source) == 10)
+    model.setMultiPressWindow(nil, for: button)
+    #expect(model.mappings.allSatisfy { $0.source.multiPressMS == nil })
+    #expect(model.configuration.multiPressWindow(for: model.mappings[0].source) == 200)
+}
+
+@Test("A 10 ms window waits exactly until expiry and never submits the single early")
+func minimumMultiPressDeadline() throws {
+    let engine = GestureRecognizer()
+    let one = rule(61)
+    var config = Configuration()
+    config.multiPressMS = 10
+    let context = RuleContext(rules: [.single: one, .double: rule(36)], duration: .shortPair,
+                              window: Double(config.multiPressWindow(for: source())) / 1000)
+    #expect(engine.input(testButton(), pressed: true, at: 1) { context }.isEmpty)
+    #expect(engine.input(testButton(), pressed: false, at: 1.05) { context }.isEmpty)
+    let deadline = try #require(engine.nextDeadline)
+    #expect(abs(deadline - 1.06) < 0.000001)
+    #expect(engine.advance(to: deadline - 0.000001).isEmpty)
+    #expect(engine.advance(to: deadline).map(\.rule) == [one])
+    #expect(engine.nextDeadline == nil)
+    #expect(engine.advance(to: 2).isEmpty)
+}
+
+@Test("A 10 ms window accepts fast double and rolling triple presses without treating them as bounce")
+func minimumMultiPressCounts() {
+    for duration in [ButtonDuration.paired, .shortPair, .pulse] {
+        let engine = GestureRecognizer()
+        let one = rule(61), two = rule(42), three = rule(36)
+        let doubleContext = RuleContext(rules: [.single: one, .double: two], duration: duration, window: 0.01)
+        let tripleContext = RuleContext(rules: [.single: one, .double: two, .triple: three], duration: duration, window: 0.01)
+        func click(_ time: Double, _ context: RuleContext) -> [GestureOutput] {
+            let down = engine.input(testButton(), pressed: true, at: time) { context }
+            if duration == .pulse { return down }
+            #expect(down.isEmpty)
+            return engine.input(testButton(), pressed: false, at: time + 0.002) { context }
+        }
+        #expect(click(1, doubleContext).isEmpty)
+        #expect(click(1.008, doubleContext).map(\.rule) == [two])
+        #expect(engine.nextDeadline == nil)
+        #expect(click(2, tripleContext).isEmpty)
+        #expect(click(2.008, tripleContext).isEmpty)
+        #expect(click(2.016, tripleContext).map(\.rule) == [three])
+        #expect(engine.nextDeadline == nil)
+        #expect(engine.advance(to: 3).isEmpty)
+    }
+}
+
+@Test("A second press at the 10 ms deadline starts a new sequence, not a double")
+func minimumMultiPressExpiredSequence() throws {
+    let engine = GestureRecognizer()
+    let one = rule(61)
+    let context = RuleContext(rules: [.single: one, .double: rule(42)], duration: .shortPair, window: 0.01)
+    #expect(engine.input(testButton(), pressed: true, at: 1) { context }.isEmpty)
+    #expect(engine.input(testButton(), pressed: false, at: 1.002) { context }.isEmpty)
+    let deadline = try #require(engine.nextDeadline)
+    #expect(engine.input(testButton(), pressed: true, at: deadline) { context }.map(\.rule) == [one])
+    #expect(engine.input(testButton(), pressed: false, at: deadline + 0.002) { context }.isEmpty)
+    #expect(engine.advance(to: deadline + 0.02).map(\.rule) == [one])
+    #expect(engine.nextDeadline == nil)
+}
+
+@Test("A 10 ms window still rejects contact bounce for paired and pulse reports")
+func minimumMultiPressBounce() {
+    for duration in [ButtonDuration.shortPair, .pulse] {
+        let engine = GestureRecognizer()
+        let two = rule(42)
+        let context = RuleContext(rules: [.single: rule(61), .double: two], duration: duration, window: 0.01)
+        #expect(engine.input(testButton(), pressed: true, at: 1) { context }.isEmpty)
+        if duration != .pulse {
+            #expect(engine.input(testButton(), pressed: false, at: 1.001) { context }.isEmpty)
+        }
+        #expect(engine.input(testButton(), pressed: true, at: 1.002) { context }.isEmpty)
+        #expect(engine.input(testButton(), pressed: false, at: 1.003) { context }.isEmpty)
+        #expect(engine.input(testButton(), pressed: true, at: 1.008) { context }.map(\.rule) == (duration == .pulse ? [two] : []))
+        if duration != .pulse {
+            #expect(engine.input(testButton(), pressed: false, at: 1.009) { context }.map(\.rule) == [two])
+        }
+        #expect(engine.nextDeadline == nil)
+    }
+}
+
 @Test("A short DJI window reduces the single wait while retaining double press")
 func shortDJIWindow() throws {
     let engine = GestureRecognizer()

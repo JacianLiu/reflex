@@ -18,7 +18,7 @@ struct GeneralSettings: View {
         GroupBox(language("Button timing")) {
             VStack(alignment: .leading) {
                 Stepper(language("Multi-press window: \(model.configuration.multiPressMS) ms"),
-                        value: $model.configuration.multiPressMS, in: 150...800, step: 10)
+                        value: $model.configuration.multiPressMS, in: Configuration.multiPressRange, step: 10)
                 Text(language("A single press waits for this window if the same button also has an active double- or triple-press rule."))
                     .font(.caption)
                     .foregroundStyle(.secondary)

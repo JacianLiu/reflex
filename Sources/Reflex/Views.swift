@@ -401,8 +401,7 @@ private struct RuleDetails: View {
                         .help(language("Choose individual pulses only when the hardware sends no release report."))
                     }
                     if Gesture.clicks.contains(mapping.gesture) {
-                        let presets = [150, 200, 250, 300, 420, 600, 800]
-                        let choices = Set(presets + [source.multiPressMS].compactMap { $0 }).sorted()
+                        let choices = Set(Configuration.multiPressPresets + [source.multiPressMS].compactMap { $0 }).sorted()
                         Picker(language("Multi-press window for this button"), selection: Binding(
                             get: { mapping.source.multiPressMS ?? 0 },
                             set: { model.setMultiPressWindow($0 == 0 ? nil : $0, for: source) }

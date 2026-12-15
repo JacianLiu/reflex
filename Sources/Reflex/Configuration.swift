@@ -10,6 +10,8 @@ struct AudioSettings: Codable, Equatable {
 
 struct Configuration: Codable, Equatable {
     static let defaultMultiPressMS = 200
+    static let multiPressRange = 10...800
+    static let multiPressPresets = [10, 20, 30, 50, 100, 150, 200, 250, 300, 420, 600, 800]
 
     var schemaVersion = 2
     var mappings: [Mapping] = []
@@ -22,7 +24,7 @@ struct Configuration: Codable, Equatable {
     var preferredInputUID: String?
 
     func multiPressWindow(for source: ButtonSource) -> Int {
-        min(800, max(50, source.multiPressMS ?? multiPressMS))
+        min(Self.multiPressRange.upperBound, max(Self.multiPressRange.lowerBound, source.multiPressMS ?? multiPressMS))
     }
 }
 

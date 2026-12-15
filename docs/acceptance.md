@@ -22,6 +22,15 @@ Reflex 1.0.4 安装镜像为 `dist/Reflex.dmg`，4,373,401 字节。SHA-256 为 
 
 Reflex 首次打开使用简体中文，在「设置 → 通用 → 界面 → 语言」切换中英文。界面语言偏好独立于快捷键配置。中文 README 是默认入口，英文版通过页首链接访问。
 
+### Reflex 1.0.8：10 毫秒多击下限
+
+- 本机 `swift test --disable-xctest` 50 项通过，`cargo test --workspace --locked` 34 项通过。使用已授权复用的独立 Swift 6.1.2 / Rust 1.89.0 工具链；系统 SwiftPM 仍因已有的 llbuild 动态库不匹配而不可用。
+- 新增 6 项测试：全局/逐键范围及序列化、逐键跨手势同步与恢复通用设置、10 毫秒精确到期、paired/shortPair/pulse 快速双击及滚动三击、边界上的第二次按下不计入前一序列，以及短窗口仍过滤反弹。原 25 毫秒防抖下，两项新测试先失败；修复为窗口一半（最高 25 毫秒）后全量通过。
+- 以 `REFLEX_LOCAL_SIGNING=1 SIGN_IDENTITY='Reflex Local Signing' ARCHS='arm64 x86_64' ./build.sh --install` 构建并替换 `/Applications/Reflex.app`，安装脚本在覆盖旧版前确认两版双向满足指定签名要求。已核对安装版本 1.0.8、构建号 16、App/Helper 的 arm64 与 x86_64、嵌套签名及安装进程启动。
+- 最终本地 App 通过 arm64 简体中文浅色、Rosetta x86_64 英文深色 `--smoke-test`，实际创建主窗口和原生设置窗口。此环境的 GUI 自动化辅助权限未开启，未宣称人工点击或截图验收；控件沿用原生布局与本地化标签。
+- 不迁移或覆盖用户已有窗口配置。新默认仍为 200 毫秒；最低可选 10 毫秒。此数值为释放至下一次按下的窗口，不是 HID、系统调度及目标应用的端到端耗时保证。DJI 实物在极短窗口下的可靠识别仍待真机验证。
+- 本地安装完成后才推送源码及 `v1.0.8`；远端 Universal DMG 发布结果以对应 GitHub Actions 和 Release 为准。
+
 ## 真机验收
 
 测试时记录 Mac、macOS、接收器型号/固件、连接方式、TX1/TX2、充电配件及 OpenLess 版本。每项保持「待真机验证」直到取得相应结果。

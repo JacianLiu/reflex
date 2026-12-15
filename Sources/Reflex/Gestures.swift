@@ -13,6 +13,9 @@ struct RuleContext: Equatable {
     var focus: UInt64 = 0
     var duration: ButtonDuration = .paired
     var window = Double(Configuration.defaultMultiPressMS) / 1000
+
+    // Keep debounce shorter than the next-press window, including at the 10 ms minimum.
+    var debounce: Double { min(0.025, window / 2) }
 }
 
 struct GestureOutput: Equatable {
@@ -66,7 +69,7 @@ final class GestureRecognizer {
         if pressed {
             let context = states[key]?.context ?? resolve()
             guard !context.rules.isEmpty else { return output }
-            if let last = recent[key], time - last < 0.025 {
+            if let last = recent[key], time - last < context.debounce {
                 if context.duration != .pulse { blocked.insert(key) }
                 return output
             }

@@ -225,12 +225,19 @@ struct MenuContent: View {
                 }
                 let title = language("DJI Mic · \(language(link))")
                 if shown.count == 1, let battery = shown[0].batteryStatus {
-                    Label(language("\(title) · \(language(battery.label))"), systemImage: battery.symbol)
+                    // Menus drop the image of a plain Label; a disabled button keeps it.
+                    Button {} label: {
+                        Label(language("\(title) · \(language(battery.label))"), systemImage: battery.symbol)
+                    }
+                    .labelStyle(.titleAndIcon).disabled(true)
                 } else {
                     Text(title)
                     ForEach(shown) { tx in
                         if let battery = tx.batteryStatus {
-                            Label("TX\(tx.slot) · \(language(battery.label))", systemImage: battery.symbol)
+                            Button {} label: {
+                                Label("TX\(tx.slot) · \(language(battery.label))", systemImage: battery.symbol)
+                            }
+                            .labelStyle(.titleAndIcon).disabled(true)
                         }
                     }
                 }

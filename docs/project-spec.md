@@ -298,6 +298,14 @@
 - 界面沿用原生 Stepper/Picker、系统字体和语义色，无新增布局、动效或文案。实现前阅读指定 Apple Design Skill 及 macOS 控件参考。中文和英文 README 同步范围及短窗口限制。
 - 50 项 Swift 与 34 项 Rust 测试通过。已以现有 `Reflex Local Signing` 身份构建 Universal 1.0.8（构建号 16），通过新旧签名身份检查后覆盖并启动本机 `/Applications/Reflex.app`。中文浅色 arm64 与英文深色 Rosetta 冒烟启动通过。不覆盖用户已有窗口配置。之后提交推送并创建 `v1.0.8`，由 GitHub Actions 独立构建 Universal 预览版。验证状态见 [验收记录](acceptance.md#reflex-10810-毫秒多击下限)。
 
+### 24. Mac 睡眠唤醒后 DJI 按键无法触发或学习
+
+用户报告：接收器未拔，开会期间发射器断联关机；回来开机后按键不触发规则，「添加」学习也收不到按键。
+
+- 日志显示 11:47 睡眠、11:51 唤醒，11:53 发射器恢复可用，进程未重启。睡眠时 `HIDMonitor.stop()` 关闭并清空全部 HID 接口；唤醒时 `start()` 重新打开 IOHIDManager，但已匹配的设备不会再触发匹配回调，因此没有任何接口被重新打开。本机探针确认关闭再打开后回调零次，`IOHIDManagerCopyDevices` 仍返回全部设备且可打开。
+- 修复：`start()` 打开管理器后对 `IOHIDManagerCopyDevices` 的结果逐个调用 `added`，沿用原有耳机过滤和去重。50 项 Swift 测试通过。本机安装修复版后，用户重新学习 DJI 按键并确认恢复正常。下次睡眠唤醒后的真机表现仍待观察。
+- 用户确认后要求继续后续步骤：升级为 1.0.9（构建号 17），本机签名安装后提交推送，并创建 `v1.0.9` 标签由 GitHub Actions 构建预览版。
+
 ## 当前交付状态与待验证事项
 
 - 1.0.7 通过 `v1.0.7` 标签触发 GitHub Actions，构建 [公开 Universal 预览版](https://github.com/JacianLiu/reflex/releases/tag/v1.0.7)（arm64 和 x86_64）及 SHA-256 校验文件。Intel 本地运行结果来自 Apple 芯片上的 Rosetta。

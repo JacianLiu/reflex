@@ -199,6 +199,8 @@ final class HIDMonitor {
         }, context)
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         IOHIDManagerOpen(manager, 0)
+        // A reopened manager does not report devices it already matched, e.g. after the Mac wakes.
+        for ref in IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> ?? [] { added(ref) }
     }
 
     func stop() {

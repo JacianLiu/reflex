@@ -19,13 +19,17 @@ struct Transmitter: Decodable, Equatable, Identifiable {
     let battery: Int?
     let level: Int?
     var id: Int { slot }
-    var batteryLabel: AppText {
+    /// DJI reports a coarse gauge from 1 (full) to 7 (about to shut off), with no percentages,
+    /// so Reflex shows a word and a matching battery symbol instead of the raw band.
+    var batteryStatus: (label: AppText, symbol: String)? {
+        if charging == true { return ("Charging", "battery.100percent.bolt") }
         switch battery {
-        case 1: "Full (1/7)"
-        case 6: "Low (6/7)"
-        case 7: "Empty (7/7)"
-        case let band?: "Band \(band)/7"
-        case nil: "Unknown"
+        case 1: return ("Full", "battery.100percent")
+        case 2, 3: return ("Good", "battery.75percent")
+        case 4, 5: return ("About half", "battery.50percent")
+        case 6: return ("Low", "battery.25percent")
+        case 7: return ("About to shut off", "battery.0percent")
+        default: return nil
         }
     }
 }
@@ -94,6 +98,12 @@ struct ReceiverState: Equatable {
         if transmitters.contains(where: { version == 1 || $0.charging == false }) { return .available }
         if version == 2 && transmitters.contains(where: { $0.charging == nil }) { return .unknown }
         return .unavailable
+    }
+
+    /// Transmitters whose battery the menu shows, in slot order. The receiver pairs at most two.
+    var batteryTransmitters: [Transmitter] {
+        guard health == .healthy else { return [] }
+        return Array(transmitters.filter { $0.batteryStatus != nil }.sorted { $0.slot < $1.slot }.prefix(2))
     }
 
     var lowestBattery: Transmitter? {

@@ -409,3 +409,28 @@ func helperGeneration() async throws {
     #expect(exits == [7])
     #expect(!process.isRunning)
 }
+
+@Test("DJI battery bands read as words with matching symbols, and charging wins")
+func batteryStatus() {
+    func status(_ band: Int?, charging: Bool? = false) -> String? {
+        Transmitter(slot: 1, charging: charging, battery: band, level: nil).batteryStatus.map {
+            "\(AppLanguage.simplifiedChinese($0.label)) \($0.symbol)"
+        }
+    }
+    #expect(status(1) == "满电 battery.100percent")
+    #expect(status(3) == "充足 battery.75percent")
+    #expect(status(4) == "一半左右 battery.50percent")
+    #expect(status(6) == "电量低 battery.25percent")
+    #expect(status(7) == "即将关机 battery.0percent")
+    #expect(status(3, charging: true) == "充电中 battery.100percent.bolt")
+    #expect(status(nil, charging: nil) == nil)
+    #expect(AppLanguage.simplifiedChinese("DJI Mic · \(AppLanguage.simplifiedChinese("Connected"))") == "DJI 麦克风 · 已连接")
+
+    let tx = { (slot: Int, band: Int?) in Transmitter(slot: slot, charging: false, battery: band, level: nil) }
+    var state = ReceiverState(health: .healthy, version: 2, transmitters: [tx(2, 6), tx(1, 3)])
+    #expect(state.batteryTransmitters.map(\.slot) == [1, 2])
+    state.transmitters = [tx(1, 3), tx(2, nil)]
+    #expect(state.batteryTransmitters.map(\.slot) == [1])
+    state.health = .stale
+    #expect(state.batteryTransmitters.isEmpty)
+}

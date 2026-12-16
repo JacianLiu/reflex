@@ -14,6 +14,16 @@ struct ReflexApp: App {
         } label: {
             Image(systemName: delegate.model.enabled ? "mic.fill" : "mic.slash")
         }
+        // SwiftUI rebuilds the main menu when Reflex turns into a regular app to show a window,
+        // so these commands live here rather than as AppKit items added at launch.
+        .commands {
+            let language = delegate.model.languagePreference.selected
+            CommandGroup(replacing: .appSettings) {
+                Button(language("Settings…"), action: delegate.showSettings).keyboardShortcut(",")
+                Button(language("Add Button"), action: delegate.addButton).keyboardShortcut("n")
+                Button(language("Emergency Stop"), action: delegate.model.emergencyStop)
+            }
+        }
     }
 }
 
@@ -25,9 +35,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                          benchmark: ProcessInfo.processInfo.arguments.contains("--benchmark-idle"))
     private var window: NSWindow?
     private var settingsWindow: NSWindow?
-    private let settingsCommand = NSMenuItem()
-    private let addButtonCommand = NSMenuItem()
-    private let emergencyCommand = NSMenuItem()
     private let undoCommand = NSMenuItem()
     private let mappingUndo = UndoManager()
     private var termination: DispatchSourceSignal?
@@ -138,19 +145,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             app.submenu = NSMenu()
             main.addItem(app)
         }
-        guard let appMenu = main.items.first?.submenu else { return }
-        let commands: [(NSMenuItem, Selector, String)] = [
-            (settingsCommand, #selector(showSettings), ","),
-            (addButtonCommand, #selector(addButton), "n"),
-            (emergencyCommand, #selector(emergencyStop), ""),
-        ]
-        for (index, command) in commands.enumerated() {
-            let (item, action, shortcut) = command
-            item.target = self
-            item.action = action
-            item.keyEquivalent = shortcut
-            appMenu.insertItem(item, at: min(index + 1, appMenu.items.count))
-        }
         if !main.items.compactMap(\.submenu).contains(where: {
             $0.items.contains { $0.action == Selector(("undo:")) || $0.keyEquivalent == "z" }
         }) {
@@ -171,12 +165,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         (activeWindow?.firstResponder?.undoManager ?? activeWindow?.undoManager)?.undo()
     }
 
-    @objc private func addButton() {
+    func addButton() {
         showWindow()
         model.learnButton()
     }
-
-    @objc private func emergencyStop() { model.emergencyStop() }
 
     private func observeLanguage() {
         withObservationTracking {
@@ -191,9 +183,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func updateCommandTitles() {
         let language = model.languagePreference.selected
-        settingsCommand.title = language("Settings…")
-        addButtonCommand.title = language("Add Button")
-        emergencyCommand.title = language("Emergency Stop")
         undoCommand.title = language("Undo")
         undoCommand.menu?.title = language("Edit")
         if let settingsWindow, let tabs = settingsWindow.contentViewController as? NSTabViewController {
@@ -228,12 +217,23 @@ struct MenuContent: View {
         Toggle(language("Enabled"), isOn: $model.enabled)
         ForEach(model.receivers) { receiver in
             if let state = model.receiverStates[receiver.id] {
-                switch state.availability {
-                case .available: Text(language("DJI · Available"))
-                case .unavailable: Text(language("DJI · No usable transmitter"))
-                default: Text("DJI · \(language(state.health.label))")
+                let shown = state.batteryTransmitters
+                let link: AppText = switch state.availability {
+                case .available: "Connected"
+                case .unavailable: state.transmitters.contains { $0.charging == true } ? "In charging case" : "Not connected"
+                default: state.health.label
                 }
-                if let battery = state.lowestBattery { Text(language("Battery · \(language(battery.batteryLabel))")) }
+                let title = language("DJI Mic · \(language(link))")
+                if shown.count == 1, let battery = shown[0].batteryStatus {
+                    Label(language("\(title) · \(language(battery.label))"), systemImage: battery.symbol)
+                } else {
+                    Text(title)
+                    ForEach(shown) { tx in
+                        if let battery = tx.batteryStatus {
+                            Label("TX\(tx.slot) · \(language(battery.label))", systemImage: battery.symbol)
+                        }
+                    }
+                }
             }
         }
         Button(language("Emergency Stop"), action: model.emergencyStop)

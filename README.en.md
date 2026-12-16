@@ -57,7 +57,7 @@ When a USB or Bluetooth device reconnects, Reflex uses its saved mappings. Heads
 
 Open **Settings → Microphone** to see the current macOS default input. It updates with system changes even when automatic switching is off.
 
-1. Connect a compatible USB receiver and open **Settings → Devices**. TX1 and TX2 show their link state, charging when available, and reported battery band. A compatible v1 stream supplies link state only.
+1. Connect a compatible USB receiver and open **Settings → Devices**. TX1 and TX2 show their link state and battery, such as "Connected · Good". The menu bar menu shows the link and a battery symbol on one line, and lists TX1 and TX2 separately when both are connected. A compatible v1 stream supplies link state only.
 2. Choose the receiver's Core Audio input. Select **Last selected input** to use the non-DJI input chosen while Reflex was running, or choose a specific fallback. Reflex uses the built-in microphone if the remembered input is unavailable. Your existing fixed fallback settings carry forward.
 3. Turn on and confirm **Automatically switch the system default input**. This feature is off by default. Once enabled, one available transmitter keeps DJI active. If all are charging, offline, or the receiver is unplugged, Reflex falls back. A monitor fault falls back only if Reflex owns the DJI selection. A system input change you make manually pauses automatic switching until a receiver availability change or until you select **Resume Automatic Switching**.
 4. Choose **System Default** in OpenLess if it should follow Reflex. Applications with a fixed input or an already open stream can handle device changes differently.

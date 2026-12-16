@@ -183,8 +183,8 @@ private struct ReceiverCard: View {
     private func transmitterLabel(_ state: ReceiverState, _ slot: Int) -> String {
         guard state.health == .healthy else { return language("Unknown") }
         guard let tx = state.transmitter(slot) else { return language("Offline") }
-        let charge = language(tx.charging.map { $0 ? "Charging" : "Not charging" } ?? "Charging unknown")
-        return language("Connected · \(charge) · Battery \(language(tx.batteryLabel))")
+        guard let battery = tx.batteryStatus else { return language("Connected") }
+        return language("Connected · \(language(battery.label))")
     }
 }
 
